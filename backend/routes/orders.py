@@ -1,9 +1,9 @@
+
 import json
 import uuid
-
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
 from sqlalchemy.orm import Session
 
 from models.users import User
@@ -16,62 +16,116 @@ from models.orders import Order
 from models.order_items import OrderItem
 from models.order_confirmations import OrderConfirmation
 from models.order_status_history import OrderStatusHistory
-from fastapi import BackgroundTasks
-from services.order_simulator import simulate_order_status
 
 from routes.dependencies import get_db
 from routes.auth import get_current_user
+from services.order_simulator import simulate_order_status
+
 
 router = APIRouter()
 
 
-# Preview order and generate confirmation ID
+# --------------------------------------------------
+# 1. PREVIEW ORDER
+# --------------------------------------------------
+# Shows the cart total and generates a confirmation ID.
+# The confirmation ID is valid for 10 minutes.
+# If the order exceeds the saved budget or ₹2000,
+# the user must give additional confirmation.
+
 @router.post("/preview")
 def preview_order(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
+    # Get the user's active cart
     cart = db.query(Cart).filter(
         Cart.user_id == user.id,
         Cart.status == "ACTIVE"
     ).first()
 
     if not cart:
-        raise HTTPException(status_code=404, detail="Active cart not found")
+        raise HTTPException(status_code=400, detail="No active cart found")
 
-    items = db.query(CartItem).filter(
+    # Get all items in the cart
+    cart_items = db.query(CartItem).filter(
         CartItem.cart_id == cart.id
     ).all()
 
-    if not items:
+    if not cart_items:
         raise HTTPException(status_code=400, detail="Cart is empty")
 
+    # Get user profile
     profile = db.query(UserProfile).filter(
         UserProfile.user_id == user.id
     ).first()
 
-    if not profile or not profile.address:
+    if not profile:
+        raise HTTPException(status_code=404, detail="User profile not found")
+
+    if not profile.address:
         raise HTTPException(status_code=400, detail="Please add a delivery address")
 
-    snapshot = []
     total = 0
+    snapshot = []
 
-    for item in items:
-        dish = db.query(Dish).filter(Dish.id == item.dish_id).first()
+    # Validate every dish before generating the preview
+    for item in cart_items:
+
+        dish = db.query(Dish).filter(
+            Dish.id == item.dish_id
+        ).first()
 
         if not dish or not dish.available:
-            raise HTTPException(status_code=400, detail="A dish in your cart is unavailable")
+            raise HTTPException(status_code=400, detail="Dish is unavailable")
 
         restaurant = db.query(Restaurant).filter(
             Restaurant.id == dish.restaurant_id
         ).first()
 
         if not restaurant or not restaurant.is_open:
-            raise HTTPException(status_code=400, detail="A restaurant in your cart is closed")
+            raise HTTPException(status_code=400, detail="Restaurant is closed")
 
-        subtotal = item.quantity * item.unit_price
-        total += subtotal
+        # Check dietary restrictions
+        if profile.diet == "veg" and (not dish.is_veg or dish.contains_egg):
+            raise HTTPException(
+                status_code=400,
+                detail="Dish violates vegetarian preference"
+            )
 
+        if profile.diet == "jain" and not dish.is_jain_friendly:
+            raise HTTPException(
+                status_code=400,
+                detail="Dish is not Jain-friendly"
+            )
+
+        if profile.diet == "eggetarian" and not (dish.is_veg or dish.contains_egg):
+            raise HTTPException(
+                status_code=400,
+                detail="Dish violates eggetarian preference"
+            )
+
+        # Check allergens
+        user_allergens = {
+            a.lower() for a in (profile.allergens or [])
+        }
+
+        dish_allergens = {
+            a.lower() for a in (dish.allergens or [])
+        }
+
+        if user_allergens.intersection(dish_allergens):
+            raise HTTPException(
+                status_code=400,
+                detail="Dish contains an allergen in your profile"
+            )
+
+        # Calculate item total
+        item_total = item.unit_price * item.quantity
+        total += item_total
+
+        # Store a snapshot so later menu/cart changes
+        # do not modify the order being confirmed.
         snapshot.append({
             "dish_id": dish.id,
             "dish_name": dish.name,
@@ -79,13 +133,16 @@ def preview_order(
             "unit_price": item.unit_price
         })
 
-    if total > profile.budget:
-        raise HTTPException(status_code=400, detail="Order exceeds your saved budget")
+    # Check whether additional user confirmation is required
+    requires_confirmation = (
+        total > profile.budget or total > 2000
+    )
 
-    if total > 2000:
-        raise HTTPException(status_code=400, detail="Order exceeds ₹2000. Please review and confirm separately.")
-
+    # Generate a unique confirmation ID
     confirmation_id = str(uuid.uuid4())
+
+    # Confirmation expires after 10 minutes
+    expires_at = datetime.now(timezone.utc) + timedelta(minutes=10)
 
     confirmation = OrderConfirmation(
         confirmation_id=confirmation_id,
@@ -93,7 +150,7 @@ def preview_order(
         cart_id=cart.id,
         cart_snapshot=json.dumps(snapshot),
         total_amount=total,
-        expires_at=datetime.now(timezone.utc) + timedelta(minutes=10),
+        expires_at=expires_at,
         used=False
     )
 
@@ -101,16 +158,29 @@ def preview_order(
     db.commit()
 
     return {
-        "message": "Please review your order before placing it",
+        "message": "Order preview generated successfully",
         "confirmation_id": confirmation_id,
         "items": snapshot,
-        "total": round(total, 2),
+        "total": total,
         "delivery_address": profile.address,
+        "requires_confirmation": requires_confirmation,
+        "confirmation_message": (
+            "Your order exceeds the saved budget or ₹2000 threshold. "
+            "Do you want to proceed?"
+            if requires_confirmation
+            else None
+        ),
         "expires_in_minutes": 10
     }
 
 
-# Place order
+# --------------------------------------------------
+# 2. PLACE ORDER
+# --------------------------------------------------
+# Requires a valid confirmation ID from preview_order.
+# If the order exceeds the saved budget or ₹2000,
+# additional_confirmation must explicitly be True.
+
 @router.post("/place")
 def place_order(
     data: dict,
@@ -118,6 +188,7 @@ def place_order(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
+    # Find an unused confirmation belonging to this user
     confirmation = db.query(OrderConfirmation).filter(
         OrderConfirmation.confirmation_id == data.get("confirmation_id"),
         OrderConfirmation.user_id == user.id,
@@ -125,11 +196,19 @@ def place_order(
     ).with_for_update().first()
 
     if not confirmation:
-        raise HTTPException(status_code=400, detail="Invalid or already used confirmation ID")
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid or already used confirmation ID"
+        )
 
+    # Check whether confirmation has expired
     if confirmation.expires_at <= datetime.now(timezone.utc):
-        raise HTTPException(status_code=400, detail="Confirmation ID has expired")
+        raise HTTPException(
+            status_code=400,
+            detail="Confirmation ID has expired"
+        )
 
+    # Check whether the original cart is still active
     cart = db.query(Cart).filter(
         Cart.id == confirmation.cart_id,
         Cart.user_id == user.id,
@@ -137,12 +216,36 @@ def place_order(
     ).first()
 
     if not cart:
-        raise HTTPException(status_code=400, detail="Cart is no longer active")
+        raise HTTPException(
+            status_code=400,
+            detail="Cart is no longer active"
+        )
 
+    # Get user profile
     profile = db.query(UserProfile).filter(
         UserProfile.user_id == user.id
     ).first()
 
+    if not profile:
+        raise HTTPException(status_code=404, detail="User profile not found")
+
+    # Additional confirmation for budget/₹2000 threshold
+    requires_confirmation = (
+        confirmation.total_amount > profile.budget
+        or confirmation.total_amount > 2000
+    )
+
+    # Only an explicit True allows the order to proceed
+    if requires_confirmation and data.get("additional_confirmation") is not True:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "Order exceeds the saved budget or ₹2000 threshold. "
+                "Explicit confirmation is required."
+            )
+        )
+
+    # Create the order
     order = Order(
         user_id=user.id,
         status="PLACED",
@@ -153,8 +256,10 @@ def place_order(
     db.add(order)
     db.flush()
 
+    # Retrieve the saved cart snapshot
     snapshot = json.loads(confirmation.cart_snapshot)
 
+    # Create individual order items
     for item in snapshot:
         order_item = OrderItem(
             order_id=order.id,
@@ -163,20 +268,28 @@ def place_order(
             quantity=item["quantity"],
             unit_price=item["unit_price"]
         )
+
         db.add(order_item)
 
+    # Record the initial order status
     db.add(OrderStatusHistory(
         order_id=order.id,
         status="PLACED"
     ))
 
+    # Mark confirmation as used and cart as checked out
     confirmation.used = True
     cart.status = "CHECKED_OUT"
 
     db.commit()
     db.refresh(order)
-    background_tasks.add_task(simulate_order_status, order.id)
-    #The order will be placed first, and FastAPI will run the simulator in the background after returning the response.
+
+    # Start automatic order status updates in the background
+    background_tasks.add_task(
+        simulate_order_status,
+        order.id
+    )
+
     return {
         "message": "Order placed successfully",
         "order_id": order.id,
@@ -185,13 +298,18 @@ def place_order(
     }
 
 
-# Track order
+# --------------------------------------------------
+# 3. TRACK ORDER
+# --------------------------------------------------
+# Returns order details and its status history.
+
 @router.get("/{order_id}")
 def track_order(
     order_id: int,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
+    # Only allow users to access their own orders
     order = db.query(Order).filter(
         Order.id == order_id,
         Order.user_id == user.id
@@ -200,6 +318,12 @@ def track_order(
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
 
+    # Fetch order items
+    items = db.query(OrderItem).filter(
+        OrderItem.order_id == order.id
+    ).all()
+
+    # Fetch status history
     history = db.query(OrderStatusHistory).filter(
         OrderStatusHistory.order_id == order.id
     ).order_by(OrderStatusHistory.changed_at).all()
@@ -209,33 +333,56 @@ def track_order(
         "status": order.status,
         "total": order.total_amount,
         "delivery_address": order.delivery_address,
+        "items": [
+            {
+                "dish_id": item.dish_id,
+                "dish_name": item.dish_name,
+                "quantity": item.quantity,
+                "unit_price": item.unit_price
+            }
+            for item in items
+        ],
         "status_history": [
-            {"status": h.status, "changed_at": h.changed_at}
-            for h in history
+            {
+                "status": entry.status,
+                "changed_at": entry.changed_at
+            }
+            for entry in history
         ]
     }
 
 
-# Cancel order
+# --------------------------------------------------
+# 4. CANCEL ORDER
+# --------------------------------------------------
+# Orders can only be cancelled while PLACED or ACCEPTED.
+
 @router.post("/{order_id}/cancel")
 def cancel_order(
     order_id: int,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
+    # Find the user's order
     order = db.query(Order).filter(
         Order.id == order_id,
         Order.user_id == user.id
-    ).first()
+    ).with_for_update().first()
 
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
 
+    # Cancellation is allowed only during early stages
     if order.status not in ["PLACED", "ACCEPTED"]:
-        raise HTTPException(status_code=400, detail="This order can no longer be cancelled")
+        raise HTTPException(
+            status_code=400,
+            detail="Order cannot be cancelled at this stage"
+        )
 
+    # Update order status
     order.status = "CANCELLED"
 
+    # Record cancellation in status history
     db.add(OrderStatusHistory(
         order_id=order.id,
         status="CANCELLED"
@@ -244,7 +391,7 @@ def cancel_order(
     db.commit()
 
     return {
-        "message": "Order cancelled",
+        "message": "Order cancelled successfully",
         "order_id": order.id,
         "status": order.status
     }

@@ -6,7 +6,7 @@ class OrderItem(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     order_id = Column(Integer, ForeignKey("orders.id"), nullable=False)
-    dish_id = Column(Integer, ForeignKey("dishes.id"), nullable=False)
+    dish_id = Column(String, ForeignKey("dishes.id"), nullable=False)
 
     dish_name = Column(String, nullable=False)
     quantity = Column(Integer, nullable=False)

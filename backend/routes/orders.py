@@ -16,6 +16,8 @@ from models.orders import Order
 from models.order_items import OrderItem
 from models.order_confirmations import OrderConfirmation
 from models.order_status_history import OrderStatusHistory
+from fastapi import BackgroundTasks
+from services.order_simulator import simulate_order_status
 
 from routes.dependencies import get_db
 from routes.auth import get_current_user
@@ -112,6 +114,7 @@ def preview_order(
 @router.post("/place")
 def place_order(
     data: dict,
+    background_tasks: BackgroundTasks,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -172,7 +175,8 @@ def place_order(
 
     db.commit()
     db.refresh(order)
-
+    background_tasks.add_task(simulate_order_status, order.id)
+    #The order will be placed first, and FastAPI will run the simulator in the background after returning the response.
     return {
         "message": "Order placed successfully",
         "order_id": order.id,

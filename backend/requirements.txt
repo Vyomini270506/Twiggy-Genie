@@ -5,6 +5,7 @@ aioice==0.10.2
 aiortc==1.14.0
 aiosignal==1.4.0
 aiosmtplib==5.1.2
+Authlib==1.10.0
 alembic==1.13.1
 altair==6.0.0
 annotated-doc==0.0.4

@@ -16,6 +16,10 @@ from mcp_server.tools.orders import (
     cancel_order as cancel_order_backend
 )
 
+from mcp_server.tools.profile import (
+    get_profile as get_profile_backend,
+    update_profile as update_profile_backend
+)
 
 mcp = FastMCP("Twiggy Genie", host="0.0.0.0", port=8001)
 
@@ -90,6 +94,26 @@ async def cancel_order(ctx: Context, order_id: int) -> dict:
 def hello_genie() -> str:
     return "Hello! Twiggy Genie MCP server is running."
 
+
+@mcp.tool()
+async def get_profile(ctx: Context) -> dict:
+    """View the current user's profile and food preferences."""
+    return await get_profile_backend(ctx)
+
+
+@mcp.tool()
+async def update_profile(
+    ctx: Context,
+    diet: str | None = None,
+    allergens: list[str] | None = None,
+    city: str | None = None,
+    budget: float | None = None,
+    address: str | None = None
+) -> dict:
+    """Update the user's diet, allergies, budget, city, or delivery address."""
+    return await update_profile_backend(
+        ctx, diet, allergens, city, budget, address
+    )
 
 app = mcp.streamable_http_app()
 

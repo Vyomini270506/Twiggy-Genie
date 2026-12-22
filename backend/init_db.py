@@ -9,6 +9,11 @@ from models.order_confirmations import OrderConfirmation
 from models.order_items import OrderItem
 from models.order_status_history import OrderStatusHistory
 from models.orders import Order
-
+from models.oauth import (
+    OAuthClient,
+    OAuthAuthorizationRequest,
+    OAuthAuthorizationCode,
+    OAuthToken
+)
 Base.metadata.create_all(bind=engine)
 print("Tables created successfully!")

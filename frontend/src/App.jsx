@@ -7,6 +7,7 @@ import RestaurantDetails from "./pages/RestaurantDetails";
 import Cart from "./pages/Cart";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
+import Profile from "./pages/Profile";
 
 function Placeholder({ title }) {
   return (
@@ -26,6 +27,7 @@ export default function App() {
         <Navbar />
 
         <Routes>
+          <Route path="/profile" element={<Profile />} />
           <Route path="/login" element={<Login />} />
 <Route path="/signup" element={<Signup />} />
           <Route path="/" element={<Home />} />

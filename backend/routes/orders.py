@@ -25,6 +25,43 @@ from services.order_simulator import simulate_order_status
 router = APIRouter()
 
 
+@router.get("/")
+def get_order_history(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    orders = (
+        db.query(Order)
+        .filter(Order.user_id == user.id)
+        .order_by(Order.created_at.desc())
+        .all()
+    )
+
+    result = []
+
+    for order in orders:
+        items = db.query(OrderItem).filter(
+            OrderItem.order_id == order.id
+        ).all()
+
+        result.append({
+            "order_id": order.id,
+            "status": order.status,
+            "total": order.total_amount,
+            "delivery_address": order.delivery_address,
+            "created_at": order.created_at,
+            "items": [
+                {
+                    "dish_name": item.dish_name,
+                    "quantity": item.quantity,
+                    "unit_price": item.unit_price
+                }
+                for item in items
+            ]
+        })
+
+    return result
+
 # --------------------------------------------------
 # 1. PREVIEW ORDER
 # --------------------------------------------------

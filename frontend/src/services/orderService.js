@@ -44,3 +44,13 @@ export const getOrder = async (orderId) => {
 
   return response.data;
 };
+
+
+export const getOrderHistory = async () => {
+  const response = await backendAPI.get(
+    "/orders/",
+    { headers: getHeaders() }
+  );
+
+  return response.data;
+};

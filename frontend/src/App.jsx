@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
-
+import Checkout from "./pages/Checkout";
+import OrderTracking from "./pages/OrderTracking";
 import Navbar from "./components/Navbar";
 import Home from "./pages/Home";
 import Restaurants from "./pages/Restaurants";
@@ -33,7 +34,8 @@ export default function App() {
           <Route path="/" element={<Home />} />
 <Route path="/cart" element={<Cart />} />
   <Route path="/restaurants" element={<Restaurants />} />
-
+<Route path="/checkout" element={<Checkout />} />
+<Route path="/orders/:orderId" element={<OrderTracking />} />
   <Route path="/mcp" element={<Placeholder title="MCP Playground" />} />
   <Route path="/genie" element={<Placeholder title="Genie AI" />} />
   <Route path="/orders" element={<Placeholder title="My Orders" />} />

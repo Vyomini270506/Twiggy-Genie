@@ -21,7 +21,18 @@ from routes.oauth import router as oauth_router
 
 
 app = FastAPI(title="Twiggy Genie API")
+from fastapi.middleware.cors import CORSMiddleware
 
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 # Existing application routes.
 app.include_router(auth_router, prefix="/api", tags=["Authentication"])
 app.include_router(restaurant_router, prefix="/restaurants", tags=["Restaurants"])

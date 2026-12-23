@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Navbar from "./components/Navbar";
 import Home from "./pages/Home";
 import Restaurants from "./pages/Restaurants";
+import RestaurantDetails from "./pages/RestaurantDetails";
 function Placeholder({ title }) {
   return (
     <div className="max-w-7xl mx-auto px-8 py-16">
@@ -29,6 +30,10 @@ export default function App() {
   <Route path="/genie" element={<Placeholder title="Genie AI" />} />
   <Route path="/orders" element={<Placeholder title="My Orders" />} />
   <Route path="/profile" element={<Placeholder title="My Profile" />} />
+        <Route
+  path="/restaurants/:restaurantId"
+  element={<RestaurantDetails />}
+/>
         </Routes>
       </div>
     </BrowserRouter>

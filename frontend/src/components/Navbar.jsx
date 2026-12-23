@@ -13,6 +13,7 @@ export default function Navbar() {
         <NavLink to="/genie">Genie AI</NavLink>
         <NavLink to="/orders">My Orders</NavLink>
         <NavLink to="/profile">Profile</NavLink>
+        <Link to="/cart">Cart</Link>
       </div>
     </nav>
   );

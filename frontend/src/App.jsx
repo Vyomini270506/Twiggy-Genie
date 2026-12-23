@@ -4,6 +4,10 @@ import Navbar from "./components/Navbar";
 import Home from "./pages/Home";
 import Restaurants from "./pages/Restaurants";
 import RestaurantDetails from "./pages/RestaurantDetails";
+import Cart from "./pages/Cart";
+import Login from "./pages/Login";
+import Signup from "./pages/Signup";
+
 function Placeholder({ title }) {
   return (
     <div className="max-w-7xl mx-auto px-8 py-16">
@@ -22,8 +26,10 @@ export default function App() {
         <Navbar />
 
         <Routes>
+          <Route path="/login" element={<Login />} />
+<Route path="/signup" element={<Signup />} />
           <Route path="/" element={<Home />} />
-
+<Route path="/cart" element={<Cart />} />
   <Route path="/restaurants" element={<Restaurants />} />
 
   <Route path="/mcp" element={<Placeholder title="MCP Playground" />} />

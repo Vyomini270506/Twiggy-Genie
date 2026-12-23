@@ -187,3 +187,47 @@ def remove_from_cart(
     db.commit()
 
     return {"message": "Item removed from cart"}
+
+
+# Update cart item quantity
+@router.patch("/items/{item_id}")
+def update_cart_quantity(
+    item_id: int,
+    data: dict,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    quantity = data.get("quantity")
+
+    if not isinstance(quantity, int) or quantity < 1:
+        raise HTTPException(
+            status_code=400,
+            detail="Quantity must be a positive integer"
+        )
+
+    cart = db.query(Cart).filter(
+        Cart.user_id == user.id,
+        Cart.status == "ACTIVE"
+    ).first()
+
+    if not cart:
+        raise HTTPException(status_code=404, detail="Active cart not found")
+
+    item = db.query(CartItem).filter(
+        CartItem.id == item_id,
+        CartItem.cart_id == cart.id
+    ).first()
+
+    if not item:
+        raise HTTPException(status_code=404, detail="Cart item not found")
+
+    item.quantity = quantity
+    db.commit()
+    db.refresh(item)
+
+    return {
+        "message": "Cart quantity updated",
+        "item_id": item.id,
+        "quantity": item.quantity,
+        "subtotal": round(item.quantity * item.unit_price, 2)
+    }

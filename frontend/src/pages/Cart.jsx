@@ -1,9 +1,15 @@
 
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Trash2, ShoppingBag, ArrowLeft, RefreshCw } from "lucide-react";
+import {
+  Trash2, ShoppingBag, ArrowLeft, RefreshCw, Plus, Minus
+} from "lucide-react";
 
-import { getCart, removeCartItem } from "../services/cartService";
+import {
+  getCart,
+  removeCartItem,
+  updateCartQuantity
+} from "../services/cartService";
 
 export default function Cart() {
   const navigate = useNavigate();
@@ -11,6 +17,7 @@ export default function Cart() {
   const [cart, setCart] = useState({ items: [], total: 0 });
   const [loading, setLoading] = useState(true);
   const [removingId, setRemovingId] = useState(null);
+  const [updatingId, setUpdatingId] = useState(null);
   const [error, setError] = useState("");
 
   const fetchCart = async () => {
@@ -52,6 +59,24 @@ export default function Cart() {
     }
   };
 
+  const handleQuantityChange = async (item, change) => {
+    const newQuantity = item.quantity + change;
+
+    if (newQuantity < 1) return;
+
+    try {
+      setUpdatingId(item.item_id);
+      setError("");
+
+      await updateCartQuantity(item.item_id, newQuantity);
+      await fetchCart();
+    } catch (err) {
+      setError(err.response?.data?.detail || "Could not update quantity.");
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
   if (loading) {
     return (
       <div className="min-h-[60vh] flex items-center justify-center text-gray-500">
@@ -65,17 +90,11 @@ export default function Cart() {
       <div className="min-h-[60vh] flex flex-col items-center justify-center gap-4 px-4">
         <p className="text-red-500">{error}</p>
         {!localStorage.getItem("twiggy_access_token") ? (
-          <button
-            onClick={() => navigate("/login")}
-            className="bg-orange-500 text-white px-6 py-2 rounded-xl"
-          >
+          <button onClick={() => navigate("/login")} className="bg-orange-500 text-white px-6 py-2 rounded-xl">
             Log in
           </button>
         ) : (
-          <button
-            onClick={fetchCart}
-            className="bg-orange-500 text-white px-6 py-2 rounded-xl"
-          >
+          <button onClick={fetchCart} className="bg-orange-500 text-white px-6 py-2 rounded-xl">
             Try again
           </button>
         )}
@@ -94,18 +113,13 @@ export default function Cart() {
             </p>
           </div>
 
-          <Link
-            to="/restaurants"
-            className="flex items-center gap-2 text-orange-600 hover:text-orange-700"
-          >
+          <Link to="/restaurants" className="flex items-center gap-2 text-orange-600 hover:text-orange-700">
             <ArrowLeft size={18} />
             Continue shopping
           </Link>
         </div>
 
-        {error && (
-          <p className="mb-4 text-red-500">{error}</p>
-        )}
+        {error && <p className="mb-4 text-red-500">{error}</p>}
 
         {cart.items.length === 0 ? (
           <div className="bg-white rounded-2xl shadow-sm p-12 text-center">
@@ -114,10 +128,7 @@ export default function Cart() {
             <p className="text-gray-500 mt-2 mb-6">
               Looks like you haven't added anything yet.
             </p>
-            <Link
-              to="/restaurants"
-              className="inline-block bg-orange-500 hover:bg-orange-600 text-white px-6 py-3 rounded-xl"
-            >
+            <Link to="/restaurants" className="inline-block bg-orange-500 hover:bg-orange-600 text-white px-6 py-3 rounded-xl">
               Explore restaurants
             </Link>
           </div>
@@ -135,7 +146,7 @@ export default function Cart() {
                     </h3>
 
                     <p className="text-sm text-gray-500 mt-1">
-                      ₹{Number(item.unit_price).toFixed(2)} × {item.quantity}
+                      ₹{Number(item.unit_price).toFixed(2)} each
                     </p>
 
                     <p className="font-semibold text-gray-800 mt-2">
@@ -143,18 +154,42 @@ export default function Cart() {
                     </p>
                   </div>
 
-                  <button
-                    onClick={() => handleRemove(item.item_id)}
-                    disabled={removingId === item.item_id}
-                    className="p-3 text-red-500 hover:bg-red-50 rounded-xl disabled:opacity-50"
-                    title="Remove item"
-                  >
-                    {removingId === item.item_id ? (
-                      <RefreshCw size={19} className="animate-spin" />
-                    ) : (
-                      <Trash2 size={19} />
-                    )}
-                  </button>
+                  <div className="flex items-center gap-3">
+                    <div className="flex items-center border rounded-xl">
+                      <button
+                        onClick={() => handleQuantityChange(item, -1)}
+                        disabled={updatingId === item.item_id || item.quantity <= 1}
+                        className="p-2 hover:bg-gray-100 rounded-l-xl disabled:opacity-40"
+                      >
+                        <Minus size={16} />
+                      </button>
+
+                      <span className="px-3 font-semibold">
+                        {item.quantity}
+                      </span>
+
+                      <button
+                        onClick={() => handleQuantityChange(item, 1)}
+                        disabled={updatingId === item.item_id}
+                        className="p-2 hover:bg-gray-100 rounded-r-xl disabled:opacity-40"
+                      >
+                        <Plus size={16} />
+                      </button>
+                    </div>
+
+                    <button
+                      onClick={() => handleRemove(item.item_id)}
+                      disabled={removingId === item.item_id || updatingId === item.item_id}
+                      className="p-3 text-red-500 hover:bg-red-50 rounded-xl disabled:opacity-50"
+                      title="Remove item"
+                    >
+                      {removingId === item.item_id ? (
+                        <RefreshCw size={19} className="animate-spin" />
+                      ) : (
+                        <Trash2 size={19} />
+                      )}
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -164,7 +199,7 @@ export default function Cart() {
 
               <div className="flex justify-between text-gray-600 mb-3">
                 <span>Items</span>
-                <span>{cart.items.length}</span>
+                <span>{cart.items.reduce((sum, item) => sum + item.quantity, 0)}</span>
               </div>
 
               <div className="flex justify-between text-gray-600 mb-4">

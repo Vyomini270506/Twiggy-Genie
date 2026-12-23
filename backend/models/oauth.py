@@ -1,13 +1,14 @@
 
 from sqlalchemy import (
-    Column, Integer, String, DateTime,
-    Boolean, ForeignKey, JSON
+    Column, Integer, String, DateTime, Boolean,
+    ForeignKey, JSON
 )
 from datetime import datetime, timezone
 
 from database import Base
 
 
+# Stores OAuth applications such as Claude.
 class OAuthClient(Base):
     __tablename__ = "oauth_clients"
 
@@ -20,6 +21,7 @@ class OAuthClient(Base):
     )
 
 
+# Stores pending authorization requests.
 class OAuthAuthorizationRequest(Base):
     __tablename__ = "oauth_authorization_requests"
 
@@ -30,6 +32,7 @@ class OAuthAuthorizationRequest(Base):
     expires_at = Column(DateTime(timezone=True), nullable=False)
 
 
+# Stores one-time authorization codes issued after login/approval.
 class OAuthAuthorizationCode(Base):
     __tablename__ = "oauth_authorization_codes"
 
@@ -40,10 +43,12 @@ class OAuthAuthorizationCode(Base):
     redirect_uri = Column(String, nullable=False)
     scopes = Column(JSON, nullable=False)
     code_challenge = Column(String, nullable=False)
+    resource = Column(String, nullable=False)
     expires_at = Column(DateTime(timezone=True), nullable=False)
     used = Column(Boolean, default=False)
 
 
+# Stores hashed access and refresh tokens.
 class OAuthToken(Base):
     __tablename__ = "oauth_tokens"
 
@@ -53,12 +58,15 @@ class OAuthToken(Base):
     client_id = Column(String, nullable=False)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     scopes = Column(JSON, nullable=False)
+    resource = Column(String, nullable=False)
     expires_at = Column(DateTime(timezone=True), nullable=False)
     revoked = Column(Boolean, default=False)
     created_at = Column(
         DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc)
     )
+
+    
 
 """
 1. oauth_clients: Stores registered applications (e.g. Claude) and their details.

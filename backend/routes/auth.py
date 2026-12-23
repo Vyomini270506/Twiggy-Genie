@@ -13,6 +13,7 @@ from models.user_profiles import UserProfile
 from routes.dependencies import get_db
 from dotenv import load_dotenv
 
+from models.oauth import OAuthToken
 load_dotenv()
 
 router = APIRouter()
@@ -63,17 +64,37 @@ def get_current_user(
     db: Session = Depends(get_db)
 ):
     token = credentials.credentials
+    user = None
 
+    # 1. Try existing JWT authentication
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
         user_id = int(payload.get("sub"))
+        user = db.query(User).filter(User.id == user_id).first()
     except (JWTError, ValueError, TypeError):
-        raise HTTPException(status_code=401, detail="Invalid or expired token")
+        pass
 
-    user = db.query(User).filter(User.id == user_id).first()
+    # 2. If JWT fails, try OAuth access token
+    if not user:
+        token_hash = hashlib.sha256(token.encode()).hexdigest()
+
+        oauth_token = db.query(OAuthToken).filter(
+            OAuthToken.token_hash == token_hash,
+            OAuthToken.token_type == "access",
+            OAuthToken.revoked == False,
+            OAuthToken.expires_at > datetime.now(timezone.utc)
+        ).first()
+
+        if oauth_token:
+            user = db.query(User).filter(
+                User.id == oauth_token.user_id
+            ).first()
 
     if not user:
-        raise HTTPException(status_code=401, detail="User not found")
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid or expired token"
+        )
 
     return user
 

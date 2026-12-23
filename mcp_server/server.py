@@ -1,8 +1,56 @@
-import uvicorn
-from mcp.server.fastmcp import FastMCP, Context
 
-from mcp_server.tools.restaurants import search_restaurants as search_restaurants_backend
-from mcp_server.tools.menu import get_menu as get_menu_backend
+import os
+import uvicorn
+
+from dotenv import load_dotenv
+from mcp.server.fastmcp import FastMCP, Context
+from mcp.server.auth.settings import AuthSettings
+
+from mcp_server.auth import TwiggyTokenVerifier
+
+# Load the backend .env even when this server is launched from the project root.
+ENV_PATH = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+    "backend",
+    ".env"
+)
+load_dotenv(ENV_PATH)
+
+OAUTH_ISSUER_URL = os.environ["OAUTH_ISSUER_URL"]
+MCP_RESOURCE_URL = os.environ["MCP_RESOURCE_URL"]
+
+
+# Create the protected MCP resource server.
+# FastMCP publishes OAuth Protected Resource Metadata automatically.
+mcp = FastMCP(
+    "Twiggy Genie",
+    host="0.0.0.0",
+    port=8001,
+
+    # Validates every incoming bearer token through FastAPI.
+    token_verifier=TwiggyTokenVerifier(),
+
+    # Tells MCP clients where to obtain tokens and which resource
+    # those tokens must be issued for.
+    auth=AuthSettings(
+        issuer_url=OAUTH_ISSUER_URL,
+        resource_server_url=MCP_RESOURCE_URL,
+        required_scopes=[],
+        validate_token_resource=True
+    )
+)
+
+
+# --------------------------------------------------
+# RESTAURANT AND MENU TOOLS
+# --------------------------------------------------
+
+from mcp_server.tools.restaurants import (
+    search_restaurants as search_restaurants_backend
+)
+from mcp_server.tools.menu import (
+    get_menu as get_menu_backend
+)
 
 from mcp_server.tools.cart import (
     add_to_cart as add_to_cart_backend,
@@ -21,10 +69,7 @@ from mcp_server.tools.profile import (
     update_profile as update_profile_backend
 )
 
-mcp = FastMCP("Twiggy Genie", host="0.0.0.0", port=8001)
 
-
-# 1. Search restaurants
 @mcp.tool()
 async def search_restaurants(
     city: str | None = None,
@@ -37,13 +82,11 @@ async def search_restaurants(
     )
 
 
-# 2. Get restaurant menu
 @mcp.tool()
 async def get_menu(restaurant_id: str) -> dict:
     return await get_menu_backend(restaurant_id)
 
 
-# 3. Add dish to cart
 @mcp.tool()
 async def add_to_cart(
     ctx: Context,
@@ -53,19 +96,16 @@ async def add_to_cart(
     return await add_to_cart_backend(ctx, dish_id, quantity)
 
 
-# 4. View cart
 @mcp.tool()
 async def view_cart(ctx: Context) -> dict:
     return await view_cart_backend(ctx)
 
 
-# 5. Preview order
 @mcp.tool()
 async def preview_order(ctx: Context) -> dict:
     return await preview_order_backend(ctx)
 
 
-# 6. Place order
 @mcp.tool()
 async def place_order(
     ctx: Context,
@@ -77,19 +117,16 @@ async def place_order(
     )
 
 
-# 7. Track order
 @mcp.tool()
 async def track_order(ctx: Context, order_id: int) -> dict:
     return await track_order_backend(ctx, order_id)
 
 
-# 8. Cancel order
 @mcp.tool()
 async def cancel_order(ctx: Context, order_id: int) -> dict:
     return await cancel_order_backend(ctx, order_id)
 
 
-# Health check tool
 @mcp.tool()
 def hello_genie() -> str:
     return "Hello! Twiggy Genie MCP server is running."
@@ -97,7 +134,6 @@ def hello_genie() -> str:
 
 @mcp.tool()
 async def get_profile(ctx: Context) -> dict:
-    """View the current user's profile and food preferences."""
     return await get_profile_backend(ctx)
 
 
@@ -110,11 +146,12 @@ async def update_profile(
     budget: float | None = None,
     address: str | None = None
 ) -> dict:
-    """Update the user's diet, allergies, budget, city, or delivery address."""
     return await update_profile_backend(
         ctx, diet, allergens, city, budget, address
     )
 
+
+# Expose the Streamable HTTP MCP application.
 app = mcp.streamable_http_app()
 
 
@@ -125,12 +162,3 @@ if __name__ == "__main__":
         port=8001,
         reload=True
     )
-
-
-"""
-- FastMCP: Creates our MCP server.
-- @mcp.tool(): Registers a Python function as an MCP tool.
-- hello_genie(): A temporary test tool.
-- streamable-http: Runs the server using the required remote transport.
-- Port 8001: Keeps MCP separate from FastAPI (port 8000).
-"""

@@ -1,19 +1,50 @@
 
 import secrets
+import json
+import uuid
+
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
 from sqlalchemy.orm import Session
+from sqlalchemy import func
 
 from models.users import User
+from models.user_profiles import UserProfile
 from models.restaurants import Restaurant
+from models.dishes import Dish
 from models.group_order import GroupOrder
 from models.group_member import GroupMember
+from models.group_cart_item import GroupCartItem
+from models.group_order_confirmation import GroupOrderConfirmation
+from models.orders import Order
+from models.order_items import OrderItem
+from models.order_status_history import OrderStatusHistory
 
 from routes.dependencies import get_db
 from routes.auth import get_current_user
+from services.order_simulator import simulate_order_status
 
 router = APIRouter()
+
+
+def check_group_open(group):
+    if group.status != "OPEN":
+        raise HTTPException(status_code=400, detail="Group order is closed")
+
+    if group.expires_at <= datetime.now(timezone.utc):
+        group.status = "EXPIRED"
+        raise HTTPException(status_code=400, detail="Group order has expired")
+
+
+def verify_membership(db, group_id, user_id):
+    member = db.query(GroupMember).filter(
+        GroupMember.group_order_id == group_id,
+        GroupMember.user_id == user_id
+    ).first()
+
+    if not member:
+        raise HTTPException(status_code=403, detail="Join the group first")
 
 
 # Create a group order
@@ -34,7 +65,9 @@ def create_group_order(
         raise HTTPException(status_code=400, detail="Expiry must be between 1 and 24 hours")
 
     if budget_limit is not None and (
-        not isinstance(budget_limit, (int, float)) or budget_limit <= 0
+        isinstance(budget_limit, bool)
+        or not isinstance(budget_limit, (int, float))
+        or budget_limit <= 0
     ):
         raise HTTPException(status_code=400, detail="Invalid budget limit")
 
@@ -59,13 +92,11 @@ def create_group_order(
     db.add(group)
     db.flush()
 
-    # Host automatically joins their own group
-    member = GroupMember(
+    db.add(GroupMember(
         group_order_id=group.id,
         user_id=user.id
-    )
+    ))
 
-    db.add(member)
     db.commit()
     db.refresh(group)
 
@@ -94,13 +125,7 @@ def join_group_order(
     if not group:
         raise HTTPException(status_code=404, detail="Group order not found")
 
-    if group.status != "OPEN":
-        raise HTTPException(status_code=400, detail="Group order is closed")
-
-    if group.expires_at <= datetime.now(timezone.utc):
-        group.status = "EXPIRED"
-        db.commit()
-        raise HTTPException(status_code=400, detail="Group order has expired")
+    check_group_open(group)
 
     existing_member = db.query(GroupMember).filter(
         GroupMember.group_order_id == group.id,
@@ -108,11 +133,10 @@ def join_group_order(
     ).first()
 
     if not existing_member:
-        member = GroupMember(
+        db.add(GroupMember(
             group_order_id=group.id,
             user_id=user.id
-        )
-        db.add(member)
+        ))
         db.commit()
 
     return {
@@ -120,4 +144,537 @@ def join_group_order(
         "group_id": group.id,
         "restaurant_id": group.restaurant_id,
         "status": group.status
+    }
+
+
+# Add dish to group cart
+@router.post("/{group_id}/items")
+def add_group_cart_item(
+    group_id: int,
+    data: dict,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    dish_id = data.get("dish_id")
+    quantity = data.get("quantity", 1)
+
+    if not dish_id:
+        raise HTTPException(status_code=400, detail="Dish ID required")
+
+    if isinstance(quantity, bool) or not isinstance(quantity, int) or quantity <= 0:
+        raise HTTPException(status_code=400, detail="Invalid quantity")
+
+    group = db.query(GroupOrder).filter(
+        GroupOrder.id == group_id
+    ).first()
+
+    if not group:
+        raise HTTPException(status_code=404, detail="Group order not found")
+
+    check_group_open(group)
+    verify_membership(db, group_id, user.id)
+
+    dish = db.query(Dish).filter(
+        Dish.id == dish_id,
+        Dish.restaurant_id == group.restaurant_id
+    ).first()
+
+    if not dish or not dish.available:
+        raise HTTPException(status_code=400, detail="Dish unavailable")
+
+    restaurant = db.query(Restaurant).filter(
+        Restaurant.id == group.restaurant_id
+    ).first()
+
+    if not restaurant or not restaurant.is_open:
+        raise HTTPException(status_code=400, detail="Restaurant is closed")
+
+    current_total = db.query(
+        func.coalesce(
+            func.sum(GroupCartItem.quantity * GroupCartItem.unit_price), 0
+        )
+    ).filter(
+        GroupCartItem.group_order_id == group_id
+    ).scalar()
+
+    new_total = current_total + (dish.price * quantity)
+
+    if group.budget_limit is not None and new_total > group.budget_limit:
+        raise HTTPException(status_code=400, detail="Group budget exceeded")
+
+    item = GroupCartItem(
+        group_order_id=group_id,
+        user_id=user.id,
+        dish_id=dish.id,
+        quantity=quantity,
+        unit_price=dish.price
+    )
+
+    db.add(item)
+    db.commit()
+    db.refresh(item)
+
+    return {
+        "message": "Dish added to group cart",
+        "item_id": item.id,
+        "dish_name": dish.name,
+        "quantity": item.quantity,
+        "unit_price": item.unit_price,
+        "total_price": item.quantity * item.unit_price
+    }
+
+
+# View group cart
+@router.get("/{group_id}/cart")
+def get_group_cart(
+    group_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    group = db.query(GroupOrder).filter(
+        GroupOrder.id == group_id
+    ).first()
+
+    if not group:
+        raise HTTPException(status_code=404, detail="Group order not found")
+
+    verify_membership(db, group_id, user.id)
+
+    items = db.query(GroupCartItem, Dish, User).join(
+        Dish, GroupCartItem.dish_id == Dish.id
+    ).join(
+        User, GroupCartItem.user_id == User.id
+    ).filter(
+        GroupCartItem.group_order_id == group_id
+    ).all()
+
+    cart_items = []
+    grand_total = 0
+
+    for item, dish, contributor in items:
+        item_total = item.quantity * item.unit_price
+        grand_total += item_total
+
+        cart_items.append({
+            "item_id": item.id,
+            "dish_id": dish.id,
+            "dish_name": dish.name,
+            "added_by": contributor.name,
+            "quantity": item.quantity,
+            "unit_price": item.unit_price,
+            "total_price": item_total
+        })
+
+    return {
+        "group_id": group.id,
+        "restaurant_id": group.restaurant_id,
+        "status": group.status,
+        "budget_limit": group.budget_limit,
+        "grand_total": grand_total,
+        "items": cart_items
+    }
+
+
+# Update group cart item quantity
+@router.patch("/{group_id}/items/{item_id}")
+def update_group_cart_item(
+    group_id: int,
+    item_id: int,
+    data: dict,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    quantity = data.get("quantity")
+
+    if isinstance(quantity, bool) or not isinstance(quantity, int) or quantity <= 0:
+        raise HTTPException(status_code=400, detail="Invalid quantity")
+
+    group = db.query(GroupOrder).filter(
+        GroupOrder.id == group_id
+    ).first()
+
+    if not group:
+        raise HTTPException(status_code=404, detail="Group order not found")
+
+    check_group_open(group)
+    verify_membership(db, group_id, user.id)
+
+    item = db.query(GroupCartItem).filter(
+        GroupCartItem.id == item_id,
+        GroupCartItem.group_order_id == group_id
+    ).first()
+
+    if not item:
+        raise HTTPException(status_code=404, detail="Cart item not found")
+
+    if item.user_id != user.id:
+        raise HTTPException(status_code=403, detail="You can only update your own items")
+
+    current_total = db.query(
+        func.coalesce(
+            func.sum(GroupCartItem.quantity * GroupCartItem.unit_price), 0
+        )
+    ).filter(
+        GroupCartItem.group_order_id == group_id
+    ).scalar()
+
+    new_total = current_total - (item.quantity * item.unit_price) + (
+        quantity * item.unit_price
+    )
+
+    if group.budget_limit is not None and new_total > group.budget_limit:
+        raise HTTPException(status_code=400, detail="Group budget exceeded")
+
+    item.quantity = quantity
+    db.commit()
+
+    return {
+        "message": "Group cart item updated",
+        "item_id": item.id,
+        "quantity": item.quantity,
+        "total_price": item.quantity * item.unit_price
+    }
+
+
+# Delete group cart item
+@router.delete("/{group_id}/items/{item_id}")
+def delete_group_cart_item(
+    group_id: int,
+    item_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    group = db.query(GroupOrder).filter(
+        GroupOrder.id == group_id
+    ).first()
+
+    if not group:
+        raise HTTPException(status_code=404, detail="Group order not found")
+
+    check_group_open(group)
+    verify_membership(db, group_id, user.id)
+
+    item = db.query(GroupCartItem).filter(
+        GroupCartItem.id == item_id,
+        GroupCartItem.group_order_id == group_id
+    ).first()
+
+    if not item:
+        raise HTTPException(status_code=404, detail="Cart item not found")
+
+    if item.user_id != user.id and group.host_user_id != user.id:
+        raise HTTPException(status_code=403, detail="Not authorized to delete this item")
+
+    db.delete(item)
+    db.commit()
+
+    return {"message": "Group cart item deleted"}
+
+
+# Preview group order
+@router.post("/{group_id}/preview")
+def preview_group_order(
+    group_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    group = db.query(GroupOrder).filter(
+        GroupOrder.id == group_id
+    ).first()
+
+    if not group:
+        raise HTTPException(status_code=404, detail="Group order not found")
+
+    check_group_open(group)
+
+    if group.host_user_id != user.id:
+        raise HTTPException(status_code=403, detail="Only host can checkout")
+
+    items = db.query(GroupCartItem).filter(
+        GroupCartItem.group_order_id == group_id
+    ).all()
+
+    if not items:
+        raise HTTPException(status_code=400, detail="Group cart is empty")
+
+    host_profile = db.query(UserProfile).filter(
+        UserProfile.user_id == user.id
+    ).first()
+
+    if not host_profile:
+        raise HTTPException(status_code=404, detail="Host profile not found")
+
+    if not host_profile.address:
+        raise HTTPException(status_code=400, detail="Please add a delivery address")
+
+    restaurant = db.query(Restaurant).filter(
+        Restaurant.id == group.restaurant_id
+    ).first()
+
+    if not restaurant or not restaurant.is_open:
+        raise HTTPException(status_code=400, detail="Restaurant is closed")
+
+    total = 0
+    snapshot = []
+
+    for item in items:
+        dish = db.query(Dish).filter(
+            Dish.id == item.dish_id,
+            Dish.restaurant_id == group.restaurant_id
+        ).first()
+
+        if not dish or not dish.available:
+            raise HTTPException(status_code=400, detail="Dish unavailable")
+
+        profile = db.query(UserProfile).filter(
+            UserProfile.user_id == item.user_id
+        ).first()
+
+        if not profile:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Profile missing for participant {item.user_id}"
+            )
+
+        if profile.diet == "veg" and (not dish.is_veg or dish.contains_egg):
+            raise HTTPException(status_code=400, detail="Dish violates vegetarian preference")
+
+        if profile.diet == "jain" and not dish.is_jain_friendly:
+            raise HTTPException(status_code=400, detail="Dish is not Jain-friendly")
+
+        if profile.diet == "eggetarian" and not (dish.is_veg or dish.contains_egg):
+            raise HTTPException(status_code=400, detail="Dish violates eggetarian preference")
+
+        user_allergens = {a.lower() for a in (profile.allergens or [])}
+        dish_allergens = {a.lower() for a in (dish.allergens or [])}
+
+        if user_allergens.intersection(dish_allergens):
+            raise HTTPException(
+                status_code=400,
+                detail=f"Allergen conflict for participant {item.user_id}"
+            )
+
+        item_total = item.quantity * item.unit_price
+        total += item_total
+
+        snapshot.append({
+            "dish_id": dish.id,
+            "dish_name": dish.name,
+            "quantity": item.quantity,
+            "unit_price": item.unit_price,
+            "added_by": item.user_id
+        })
+
+    if group.budget_limit is not None and total > group.budget_limit:
+        raise HTTPException(status_code=400, detail="Group budget exceeded")
+
+    requires_confirmation = total > host_profile.budget or total > 2000
+
+    confirmation_id = str(uuid.uuid4())
+
+    confirmation = GroupOrderConfirmation(
+        confirmation_id=confirmation_id,
+        group_order_id=group.id,
+        user_id=user.id,
+        cart_snapshot=json.dumps(snapshot),
+        total_amount=total,
+        expires_at=datetime.now(timezone.utc) + timedelta(minutes=10),
+        used=False
+    )
+
+    db.add(confirmation)
+    db.commit()
+
+    return {
+        "message": "Group order preview generated",
+        "confirmation_id": confirmation_id,
+        "items": snapshot,
+        "total": total,
+        "delivery_address": host_profile.address,
+        "requires_confirmation": requires_confirmation,
+        "confirmation_message": (
+            "Group order exceeds your saved budget or ₹2000. Do you want to proceed?"
+            if requires_confirmation else None
+        ),
+        "expires_in_minutes": 10
+    }
+
+
+# Place group order
+@router.post("/{group_id}/place")
+def place_group_order(
+    group_id: int,
+    data: dict,
+    background_tasks: BackgroundTasks,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    confirmation = db.query(GroupOrderConfirmation).filter(
+        GroupOrderConfirmation.confirmation_id == data.get("confirmation_id"),
+        GroupOrderConfirmation.group_order_id == group_id,
+        GroupOrderConfirmation.user_id == user.id,
+        GroupOrderConfirmation.used == False
+    ).with_for_update().first()
+
+    if not confirmation:
+        raise HTTPException(status_code=400, detail="Invalid or used confirmation ID")
+
+    if confirmation.expires_at <= datetime.now(timezone.utc):
+        raise HTTPException(status_code=400, detail="Confirmation ID expired")
+
+    group = db.query(GroupOrder).filter(
+        GroupOrder.id == group_id
+    ).with_for_update().first()
+
+    if not group or group.host_user_id != user.id:
+        raise HTTPException(status_code=403, detail="Only host can place group order")
+
+    if group.status != "OPEN":
+        raise HTTPException(status_code=400, detail="Group order is not open")
+
+    if group.expires_at <= datetime.now(timezone.utc):
+        group.status = "EXPIRED"
+        db.commit()
+        raise HTTPException(status_code=400, detail="Group order expired")
+
+    profile = db.query(UserProfile).filter(
+        UserProfile.user_id == user.id
+    ).first()
+
+    if not profile or not profile.address:
+        raise HTTPException(status_code=400, detail="Host delivery address missing")
+
+    current_items = db.query(GroupCartItem).filter(
+        GroupCartItem.group_order_id == group_id
+    ).all()
+
+    if not current_items:
+        raise HTTPException(status_code=400, detail="Group cart is empty")
+
+    snapshot = json.loads(confirmation.cart_snapshot)
+
+    current_snapshot = sorted([
+        (item.dish_id, item.quantity, item.unit_price, item.user_id)
+        for item in current_items
+    ])
+
+    confirmed_snapshot = sorted([
+        (item["dish_id"], item["quantity"], item["unit_price"], item["added_by"])
+        for item in snapshot
+    ])
+
+    if current_snapshot != confirmed_snapshot:
+        raise HTTPException(
+            status_code=400,
+            detail="Group cart changed. Please generate a new preview."
+        )
+
+    restaurant = db.query(Restaurant).filter(
+        Restaurant.id == group.restaurant_id
+    ).first()
+
+    if not restaurant or not restaurant.is_open:
+        raise HTTPException(status_code=400, detail="Restaurant is closed")
+
+    total = 0
+
+    for item in current_items:
+        dish = db.query(Dish).filter(
+            Dish.id == item.dish_id,
+            Dish.restaurant_id == group.restaurant_id
+        ).first()
+
+        if not dish or not dish.available:
+            raise HTTPException(status_code=400, detail="Dish unavailable")
+
+        participant_profile = db.query(UserProfile).filter(
+            UserProfile.user_id == item.user_id
+        ).first()
+
+        if not participant_profile:
+            raise HTTPException(status_code=400, detail="Participant profile missing")
+
+        if participant_profile.diet == "veg" and (
+            not dish.is_veg or dish.contains_egg
+        ):
+            raise HTTPException(status_code=400, detail="Vegetarian restriction violated")
+
+        if participant_profile.diet == "jain" and not dish.is_jain_friendly:
+            raise HTTPException(status_code=400, detail="Jain restriction violated")
+
+        if participant_profile.diet == "eggetarian" and not (
+            dish.is_veg or dish.contains_egg
+        ):
+            raise HTTPException(status_code=400, detail="Eggetarian restriction violated")
+
+        user_allergens = {
+            a.lower() for a in (participant_profile.allergens or [])
+        }
+
+        dish_allergens = {
+            a.lower() for a in (dish.allergens or [])
+        }
+
+        if user_allergens.intersection(dish_allergens):
+            raise HTTPException(status_code=400, detail="Participant allergen conflict")
+
+        total += item.quantity * item.unit_price
+
+    if group.budget_limit is not None and total > group.budget_limit:
+        raise HTTPException(status_code=400, detail="Group budget exceeded")
+
+    if total != confirmation.total_amount:
+        raise HTTPException(
+            status_code=400,
+            detail="Order total changed. Generate a new preview."
+        )
+
+    requires_confirmation = total > profile.budget or total > 2000
+
+    if requires_confirmation and data.get("additional_confirmation") is not True:
+        raise HTTPException(
+            status_code=400,
+            detail="Explicit additional confirmation required"
+        )
+
+    order = Order(
+        user_id=user.id,
+        status="PLACED",
+        total_amount=total,
+        delivery_address=profile.address
+    )
+
+    db.add(order)
+    db.flush()
+
+    for item in snapshot:
+        db.add(OrderItem(
+            order_id=order.id,
+            dish_id=item["dish_id"],
+            dish_name=item["dish_name"],
+            quantity=item["quantity"],
+            unit_price=item["unit_price"]
+        ))
+
+    db.add(OrderStatusHistory(
+        order_id=order.id,
+        status="PLACED"
+    ))
+
+    confirmation.used = True
+    group.status = "COMPLETED"
+
+    db.commit()
+    db.refresh(order)
+
+    background_tasks.add_task(
+        simulate_order_status,
+        order.id
+    )
+
+    return {
+        "message": "Group order placed successfully",
+        "order_id": order.id,
+        "status": order.status,
+        "total": order.total_amount
     }

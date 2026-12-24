@@ -12,6 +12,7 @@ from models.orders import Order
 from models.group_order import GroupOrder
 from models.group_member import GroupMember
 from models.group_cart_item import GroupCartItem
+from models.group_order_confirmation import GroupOrderConfirmation
 from models.oauth import (
     OAuthClient,
     OAuthAuthorizationRequest,

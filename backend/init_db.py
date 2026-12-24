@@ -9,6 +9,9 @@ from models.order_confirmations import OrderConfirmation
 from models.order_items import OrderItem
 from models.order_status_history import OrderStatusHistory
 from models.orders import Order
+from models.group_order import GroupOrder
+from models.group_member import GroupMember
+from models.group_cart_item import GroupCartItem
 from models.oauth import (
     OAuthClient,
     OAuthAuthorizationRequest,

@@ -60,7 +60,8 @@ from mcp_server.tools.orders import (
     preview_order as preview_order_backend,
     place_order as place_order_backend,
     track_order as track_order_backend,
-    cancel_order as cancel_order_backend
+    cancel_order as cancel_order_backend,
+    get_order_history as get_order_history_backend
 )
 
 from mcp_server.tools.profile import (
@@ -125,6 +126,10 @@ async def track_order(ctx: Context, order_id: int) -> dict:
 async def cancel_order(ctx: Context, order_id: int) -> dict:
     return await cancel_order_backend(ctx, order_id)
 
+@mcp.tool()
+async def get_order_history(ctx: Context) -> list:
+    """Get all previous orders belonging to the authenticated user."""
+    return await get_order_history_backend(ctx)
 
 @mcp.tool()
 def hello_genie() -> str:

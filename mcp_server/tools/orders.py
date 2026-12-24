@@ -55,3 +55,11 @@ async def cancel_order(
         "POST",
         f"/orders/{order_id}/cancel"
     )
+async def get_order_history(ctx: Context) -> dict:
+    """Get all previous orders belonging to the authenticated user."""
+
+    return await backend_request(
+        ctx,
+        "GET",
+        "/orders/"
+    )

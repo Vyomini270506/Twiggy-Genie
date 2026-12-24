@@ -1,7 +1,9 @@
 
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { LogOut } from "lucide-react";
 import { getProfile, updateProfile } from "../services/profileService";
+import { logout } from "../services/authService";
 
 export default function Profile() {
   const navigate = useNavigate();
@@ -34,7 +36,10 @@ export default function Profile() {
 
         setAllergenInput((data.allergens || []).join(", "));
       } catch (err) {
-        if (err.response?.status === 401 || !localStorage.getItem("twiggy_access_token")) {
+        if (
+          err.response?.status === 401 ||
+          !localStorage.getItem("twiggy_access_token")
+        ) {
           navigate("/login");
         } else {
           setError(err.response?.data?.detail || "Could not load profile.");
@@ -88,6 +93,11 @@ export default function Profile() {
     }
   };
 
+  const handleLogout = () => {
+    logout();
+    navigate("/login", { replace: true });
+  };
+
   if (loading) {
     return (
       <div className="min-h-[60vh] flex items-center justify-center text-gray-500">
@@ -99,7 +109,18 @@ export default function Profile() {
   return (
     <div className="min-h-screen bg-gray-50 px-4 py-10">
       <div className="max-w-2xl mx-auto">
-        <h1 className="text-3xl font-bold text-gray-900">My Profile</h1>
+        <div className="flex items-center justify-between gap-4 mb-2">
+          <h1 className="text-3xl font-bold text-gray-900">My Profile</h1>
+
+          <button
+            onClick={handleLogout}
+            className="flex items-center gap-2 bg-red-50 hover:bg-red-100 text-red-600 font-medium px-4 py-2 rounded-xl transition"
+          >
+            <LogOut size={17} />
+            Logout
+          </button>
+        </div>
+
         <p className="text-gray-500 mt-2 mb-8">
           Manage your delivery and food preferences.
         </p>

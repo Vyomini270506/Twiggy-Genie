@@ -11,6 +11,7 @@ import Signup from "./pages/Signup";
 import Profile from "./pages/Profile";
 import OrderHistory from "./pages/orderHistory";
 import Genie from "./pages/Genie";
+import MCPPlayground from "./pages/MCPPlayground";
 function Placeholder({ title }) {
   return (
     <div className="max-w-7xl mx-auto px-8 py-16">
@@ -29,6 +30,7 @@ export default function App() {
         <Navbar />
 
         <Routes>
+          <Route path="/mcp" element={<MCPPlayground />} />
           <Route path="/genie" element={<Genie/>}/>
           <Route path="/orders" element={<OrderHistory />} />
           <Route path="/profile" element={<Profile />} />

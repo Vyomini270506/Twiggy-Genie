@@ -5,7 +5,7 @@ import uvicorn
 from dotenv import load_dotenv
 from mcp.server.fastmcp import FastMCP, Context
 from mcp.server.auth.settings import AuthSettings
-
+from starlette.middleware.cors import CORSMiddleware
 from mcp_server.auth import TwiggyTokenVerifier
 
 # Load the backend .env even when this server is launched from the project root.
@@ -153,7 +153,21 @@ async def update_profile(
 
 # Expose the Streamable HTTP MCP application.
 app = mcp.streamable_http_app()
-
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+    expose_headers=[
+        "Mcp-Session-Id",
+        "Mcp-Protocol-Version",
+        "WWW-Authenticate",
+    ],
+)
 
 if __name__ == "__main__":
     uvicorn.run(

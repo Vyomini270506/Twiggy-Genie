@@ -14,6 +14,7 @@ import Profile from "./pages/Profile";
 import OrderHistory from "./pages/OrderHistory";
 import Genie from "./pages/Genie";
 import MCPPlayground from "./pages/MCPPlayground";
+import GroupOrders from "./pages/GroupOrders";
 
 export default function App() {
   return (
@@ -37,10 +38,12 @@ export default function App() {
           <Route path="/cart" element={<Cart />} />
           <Route path="/checkout" element={<Checkout />} />
 
+          {/* Group ordering */}
+          <Route path="/group-orders" element={<GroupOrders />} />
+          <Route path="/group/:inviteCode" element={<GroupOrders />} />
+
           {/* AI ordering */}
           <Route path="/genie" element={<Genie />} />
-
-          {/* External LLM integration guide */}
           <Route path="/mcp" element={<MCPPlayground />} />
 
           {/* User account */}

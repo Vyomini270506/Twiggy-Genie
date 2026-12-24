@@ -15,7 +15,7 @@ from routes.users import router as user_router
 from routes.dishes import router as dish_router
 from routes.cart import router as cart_router
 from routes.orders import router as order_router
-
+from routes.group_orders import router as group_order_router
 # New OAuth router.
 from routes.oauth import router as oauth_router
 
@@ -41,7 +41,7 @@ app.include_router(user_router, prefix="/users", tags=["Users"])
 app.include_router(dish_router, prefix="/dishes", tags=["Dishes"])
 app.include_router(cart_router, prefix="/cart", tags=["Cart"])
 app.include_router(order_router, prefix="/orders", tags=["Orders"])
-
+app.include_router(group_order_router, prefix="/group-orders", tags=["Group Orders"])
 # OAuth endpoints are registered at /oauth/...
 # Discovery is registered at /.well-known/oauth-authorization-server.
 app.include_router(oauth_router, tags=["OAuth"])

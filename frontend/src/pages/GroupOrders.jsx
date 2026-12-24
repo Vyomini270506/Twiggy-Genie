@@ -1,25 +1,46 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { Users, Copy, Plus, ArrowRight, CheckCircle } from "lucide-react";
 import { backendAPI } from "../services/api";
+import { getRestaurants } from "../services/restaurantService";
 
 export default function GroupOrders() {
   const { inviteCode } = useParams();
 
+  const [restaurants, setRestaurants] = useState([]);
   const [restaurantId, setRestaurantId] = useState("");
   const [budgetLimit, setBudgetLimit] = useState("");
-  const [expiryHours, setExpiryHours] = useState(2);
+  const [expiryHours, setExpiryHours] = useState("2");
 
   const [group, setGroup] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [restaurantsLoading, setRestaurantsLoading] = useState(true);
   const [error, setError] = useState("");
 
   const isJoining = Boolean(inviteCode);
 
+  useEffect(() => {
+    const fetchRestaurants = async () => {
+      try {
+        setRestaurantsLoading(true);
+        const data = await getRestaurants();
+        setRestaurants(data);
+      } catch (err) {
+        setError("Unable to load restaurants. Please try again.");
+      } finally {
+        setRestaurantsLoading(false);
+      }
+    };
+
+    if (!isJoining) {
+      fetchRestaurants();
+    }
+  }, [isJoining]);
+
   const createGroup = async () => {
-    if (!restaurantId.trim()) {
-      setError("Please enter a restaurant ID.");
+    if (!restaurantId) {
+      setError("Please select a restaurant.");
       return;
     }
 
@@ -28,7 +49,7 @@ export default function GroupOrders() {
       setError("");
 
       const response = await backendAPI.post("/group-orders/", {
-        restaurant_id: restaurantId.trim(),
+        restaurant_id: restaurantId,
         budget_limit: budgetLimit ? Number(budgetLimit) : null,
         expiry_hours: Number(expiryHours),
       });
@@ -105,11 +126,7 @@ export default function GroupOrders() {
               </div>
 
               <p className="mt-4 text-sm text-gray-600">
-                Group ID: <strong>{group.group_id}</strong>
-              </p>
-
-              <p className="mt-2 text-sm text-gray-600">
-                Restaurant ID: <strong>{group.restaurant_id}</strong>
+                Group ID: <strong>{group.group_id ?? group.id}</strong>
               </p>
 
               {inviteLink && (
@@ -134,10 +151,6 @@ export default function GroupOrders() {
                   </div>
                 </div>
               )}
-
-              <p className="mt-5 text-sm text-gray-500">
-                Next, you can add dishes to your shared group cart.
-              </p>
             </div>
           ) : isJoining ? (
             <>
@@ -169,27 +182,51 @@ export default function GroupOrders() {
               </h2>
 
               <p className="mt-2 text-sm text-gray-500">
-                Create a shared order and invite your friends to add their
-                favourite dishes.
+                Choose a restaurant and invite your friends to order together.
               </p>
 
               <div className="mt-6 space-y-4">
+
                 <div>
-                  <label className="mb-1 block text-sm font-medium text-gray-700">
-                    Restaurant ID
+                  <label className="mb-2 block text-sm font-medium text-gray-700">
+                    Select Restaurant
                   </label>
-                  <input
+
+                  <select
                     value={restaurantId}
                     onChange={(e) => setRestaurantId(e.target.value)}
-                    placeholder="Enter restaurant ID"
-                    className="w-full rounded-xl border border-gray-300 px-4 py-3 outline-none focus:border-orange-500"
-                  />
+                    disabled={restaurantsLoading}
+                    className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 outline-none focus:border-orange-500"
+                  >
+                    <option value="">
+                      {restaurantsLoading
+                        ? "Loading restaurants..."
+                        : "Choose a restaurant"}
+                    </option>
+
+                    {restaurants.map((restaurant) => (
+                      <option
+                        key={restaurant.id}
+                        value={restaurant.id}
+                        disabled={!restaurant.is_open}
+                      >
+                        {restaurant.name} {!restaurant.is_open ? "(Closed)" : ""}
+                      </option>
+                    ))}
+                  </select>
+
+                  {!restaurantsLoading && restaurants.length === 0 && (
+                    <p className="mt-2 text-sm text-gray-500">
+                      No restaurants available.
+                    </p>
+                  )}
                 </div>
 
                 <div>
                   <label className="mb-1 block text-sm font-medium text-gray-700">
                     Group budget limit (optional)
                   </label>
+
                   <input
                     type="number"
                     min="1"
@@ -204,6 +241,7 @@ export default function GroupOrders() {
                   <label className="mb-1 block text-sm font-medium text-gray-700">
                     Group expiry
                   </label>
+
                   <select
                     value={expiryHours}
                     onChange={(e) => setExpiryHours(e.target.value)}
@@ -216,11 +254,12 @@ export default function GroupOrders() {
                     ))}
                   </select>
                 </div>
+
               </div>
 
               <button
                 onClick={createGroup}
-                disabled={loading}
+                disabled={loading || restaurantsLoading || !restaurantId}
                 className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-orange-600 py-3 font-semibold text-white hover:bg-orange-700 disabled:opacity-50"
               >
                 <Plus size={18} />

@@ -2,24 +2,31 @@
 import os
 import httpx
 
+from pathlib import Path
 from dotenv import load_dotenv
+from jose import jwt, JWTError
+
 from mcp.server.fastmcp import Context
 from mcp.server.auth.provider import AccessToken, TokenVerifier
 
-load_dotenv()
 
-BACKEND_URL = "http://127.0.0.1:8000"
+# Load the same environment file used by the MCP server.
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+ENV_PATH = PROJECT_ROOT / "backend" / ".env"
+load_dotenv(ENV_PATH)
+
+BACKEND_URL = os.getenv("BACKEND_URL", "http://127.0.0.1:8000")
+JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY")
+JWT_ALGORITHM = "HS256"
+MCP_RESOURCE_URL = os.getenv("MCP_RESOURCE_URL")
 
 
 class TwiggyTokenVerifier(TokenVerifier):
-    """
-    MCP calls verify_token for incoming bearer tokens.
-
-    FastAPI checks the token against PostgreSQL and returns
-    its client, scopes and intended MCP resource.
-    """
 
     async def verify_token(self, token: str) -> AccessToken | None:
+
+        # 1. First try existing OAuth authentication.
+        # This preserves Claude and other external MCP clients.
         try:
             async with httpx.AsyncClient(timeout=10.0) as client:
                 response = await client.post(
@@ -27,26 +34,47 @@ class TwiggyTokenVerifier(TokenVerifier):
                     json={"token": token}
                 )
 
-            if response.status_code != 200:
-                return None
+            if response.status_code == 200:
+                data = response.json()
 
-            data = response.json()
+                if data.get("active"):
+                    return AccessToken(
+                        token=token,
+                        client_id=data["client_id"],
+                        scopes=data["scopes"],
+                        resource=data["resource"]
+                    )
 
-            if not data.get("active"):
+        except (httpx.HTTPError, KeyError, ValueError):
+            pass
+
+        # 2. Fall back to website JWT authentication for Genie.
+        if not JWT_SECRET_KEY or not MCP_RESOURCE_URL:
+            return None
+
+        try:
+            payload = jwt.decode(
+                token,
+                JWT_SECRET_KEY,
+                algorithms=[JWT_ALGORITHM]
+            )
+
+            user_id = payload.get("sub")
+
+            if not user_id or not str(user_id).isdigit():
                 return None
 
             return AccessToken(
                 token=token,
-                client_id=data["client_id"],
-                scopes=data["scopes"],
-                resource=data["resource"]
+                client_id=f"twiggy-web-user-{user_id}",
+                scopes=[],
+                resource=MCP_RESOURCE_URL
             )
 
-        except (httpx.HTTPError, KeyError, ValueError):
+        except (JWTError, ValueError, TypeError):
             return None
 
 
-# Extract the authenticated user's token from the MCP request.
 def get_auth_headers(ctx: Context) -> dict:
     request = ctx.request_context.request
 
@@ -61,7 +89,6 @@ def get_auth_headers(ctx: Context) -> dict:
     return {"Authorization": authorization}
 
 
-# Forward authenticated MCP tool requests to the existing FastAPI backend.
 async def backend_request(
     ctx: Context,
     method: str,

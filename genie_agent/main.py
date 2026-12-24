@@ -1,58 +1,79 @@
-"""This will expose Twiggy Genie through a FastAPI endpoint so the frontend can send messages to the agent."""
+
+from typing import Optional
+
 from fastapi import FastAPI, HTTPException, Header
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
-from typing import Optional
+from pydantic import BaseModel, Field
 
 from genie_agent.agent import run_agent
 
-# Create the Genie Agent API
+
 app = FastAPI(title="Twiggy Genie Agent API")
 
-# Allow requests from the frontend
+
+# Frontend CORS
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
 
-# Request structure expected from the frontend
 class ChatRequest(BaseModel):
     message: str
-    chat_history: Optional[list[dict]] = []
+    chat_history: list[dict] = Field(default_factory=list)
 
 
 @app.get("/")
 def home():
-    return {"message": "Twiggy Genie Agent is running!"}
+    return {
+        "message": "Twiggy Genie Agent is running!",
+        "status": "active",
+    }
 
 
 @app.post("/chat")
 async def chat(
     request: ChatRequest,
-    authorization: Optional[str] = Header(default=None)
+    authorization: Optional[str] = Header(default=None),
 ):
-    # Extract the OAuth access token
+    if not request.message.strip():
+        raise HTTPException(
+            status_code=400,
+            detail="Message cannot be empty.",
+        )
+
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(
             status_code=401,
-            detail="Authentication token missing"
+            detail="Authentication token missing.",
         )
 
-    access_token = authorization.split(" ", 1)[1]
+    access_token = authorization.split(" ", 1)[1].strip()
 
     try:
-        # Pass the message, token and conversation history to Genie
-        response = await run_agent(
+        result = await run_agent(
             user_message=request.message,
             access_token=access_token,
-            chat_history=request.chat_history
+            chat_history=request.chat_history,
         )
 
-        return {"response": response}
+        return {
+            "response": result["response"],
+            "chat_history": result["chat_history"],
+        }
+
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        print(f"Genie Agent Error: {e}")
+        raise HTTPException(
+            status_code=500,
+            detail="Genie encountered an error. Please try again.",
+        )

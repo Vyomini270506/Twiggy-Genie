@@ -1,10 +1,15 @@
-"""connection between Genie and your existing MCP server."""
-"""mcp_client.py does NOT decide which tool to call."""
 
 import os
+from pathlib import Path
+
+from dotenv import load_dotenv
 from langchain_mcp_adapters.client import MultiServerMCPClient
 
-# Existing local MCP server endpoint
+# Load environment variables
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+load_dotenv(PROJECT_ROOT / "backend" / ".env")
+
+# Existing Twiggy MCP server
 MCP_SERVER_URL = os.getenv(
     "MCP_SERVER_URL",
     "http://127.0.0.1:8001/mcp"
@@ -13,14 +18,18 @@ MCP_SERVER_URL = os.getenv(
 
 async def get_mcp_tools(access_token: str):
     """
-    Connect to Twiggy Genie's MCP server.
+    Connect Genie to the existing Twiggy MCP server.
 
-    Why:
-    - Reuses existing MCP tools instead of rewriting them.
-    - Passes the user's OAuth access token.
-    - Allows the agent to invoke restaurant, menu,
-      cart and order tools.
+    Reuses existing MCP tools for:
+    - Restaurant search
+    - Menu lookup
+    - Cart management
+    - Order placement and tracking
+    - User profile management
     """
+
+    if not access_token:
+        raise ValueError("An MCP access token is required.")
 
     client = MultiServerMCPClient(
         {
@@ -29,12 +38,14 @@ async def get_mcp_tools(access_token: str):
                 "url": MCP_SERVER_URL,
                 "headers": {
                     "Authorization": f"Bearer {access_token}"
-                }
+                },
             }
         }
     )
 
-    # Retrieve all tools registered on the MCP server
     tools = await client.get_tools()
+
+    if not tools:
+        raise RuntimeError("No tools found on the Twiggy MCP server.")
 
     return tools

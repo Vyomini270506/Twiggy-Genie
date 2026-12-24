@@ -1,10 +1,10 @@
 import os
-from dotenv import load_dotenv
-load_dotenv()
 import httpx
-from mcp.server.fastmcp import FastMCP
+from pathlib import Path
+from dotenv import load_dotenv
 
-# FastAPI backend URL
+ENV_PATH = Path(__file__).resolve().parents[1] / ".env"
+load_dotenv(ENV_PATH)
 
 BACKEND_URL = os.getenv("BACKEND_URL", "http://127.0.0.1:8000")
 
@@ -15,10 +15,6 @@ async def search_restaurants(
     min_rating: float | None = None,
     only_open: bool = True
 ) -> dict:
-    """
-    Search restaurants using city, cuisine, rating
-    and availability filters.
-    """
 
     params = {
         "city": city,
@@ -27,28 +23,16 @@ async def search_restaurants(
         "only_open": only_open
     }
 
-    # Remove filters that were not provided
     params = {
         key: value
         for key, value in params.items()
         if value is not None
     }
 
-    async with httpx.AsyncClient() as client:
+    async with httpx.AsyncClient(timeout=30.0) as client:
         response = await client.get(
             f"{BACKEND_URL}/restaurants/search",
             params=params
         )
-
         response.raise_for_status()
-
         return response.json()
-
-
-"""
-- httpx: Allows our MCP server to make HTTP requests to FastAPI.
-- BACKEND_URL: Your existing backend runs on port 8000.
-- params: Contains the search filters.
-- AsyncClient: Sends an asynchronous HTTP request.
-- response.json(): Returns the restaurant results.
-"""

@@ -10,8 +10,7 @@ from mcp_server.auth import TwiggyTokenVerifier
 
 # Load the backend .env even when this server is launched from the project root.
 ENV_PATH = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-    "backend",
+    os.path.dirname(os.path.abspath(__file__)),
     ".env"
 )
 load_dotenv(ENV_PATH)
@@ -158,7 +157,7 @@ app.add_middleware(
     allow_origins=[
         "http://localhost:5173",
         "http://127.0.0.1:5173",
-        
+
     ],
     allow_credentials=True,
     allow_methods=["*"],

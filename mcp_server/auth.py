@@ -11,8 +11,7 @@ from mcp.server.auth.provider import AccessToken, TokenVerifier
 
 
 # Load the same environment file used by the MCP server.
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-ENV_PATH = PROJECT_ROOT / "backend" / ".env"
+ENV_PATH = Path(__file__).resolve().parent / ".env"
 load_dotenv(ENV_PATH)
 
 BACKEND_URL = os.getenv("BACKEND_URL", "http://127.0.0.1:8000")

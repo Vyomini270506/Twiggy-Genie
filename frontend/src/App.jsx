@@ -11,7 +11,7 @@ import Cart from "./pages/Cart";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import Profile from "./pages/Profile";
-import OrderHistory from "./pages/orderHistory";
+import OrderHistory from "./pages/OrderHistory";
 import Genie from "./pages/Genie";
 import MCPPlayground from "./pages/MCPPlayground";
 

@@ -3,7 +3,7 @@ from langchain.agents import create_agent
 
 from genie_agent.llm import llm
 from genie_agent.prompts import SYSTEM_PROMPT
-from genie_agent.mcp_client import get_mcp_tools
+from genie_agent.tools import build_tools
 
 import time
 
@@ -44,7 +44,7 @@ async def run_agent(user_message: str, access_token: str, chat_history=None):
     print("User:", user_message)
 
     start = time.perf_counter()
-    tools = await get_mcp_tools(access_token)
+    tools = build_tools(access_token)
     print("MCP discovery:", round(time.perf_counter() - start, 2), "sec")
 
     print("MCP tools discovered:", [tool.name for tool in tools])

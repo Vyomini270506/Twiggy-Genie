@@ -1,5 +1,5 @@
 
-from sqlalchemy import Column, Integer, String, ForeignKey, DateTime
+from sqlalchemy import Column, Integer, String, ForeignKey, DateTime, Boolean
 from sqlalchemy.sql import func
 from database import Base
 
@@ -16,3 +16,7 @@ class GroupMember(Base):
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
 
     joined_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    confirmed = Column(Boolean, default=False, nullable=False)
+
+    confirmed_at = Column(DateTime(timezone=True), nullable=True)

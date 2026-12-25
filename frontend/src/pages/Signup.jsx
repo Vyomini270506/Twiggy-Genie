@@ -1,10 +1,15 @@
 
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { signup } from "../services/authService";
 
 export default function Signup() {
   const navigate = useNavigate();
+  const location = useLocation();
+
+  const redirectTo = location.state?.from
+    ? `${location.state.from.pathname}${location.state.from.search || ""}${location.state.from.hash || ""}`
+    : "/restaurants";
 
   const [form, setForm] = useState({
     name: "",
@@ -40,7 +45,7 @@ export default function Signup() {
       };
 
       await signup(payload);
-      navigate("/restaurants");
+      navigate(redirectTo, { replace: true });
     } catch (err) {
       setError(err.response?.data?.detail || "Signup failed.");
     } finally {
@@ -174,7 +179,11 @@ export default function Signup() {
 
         <p className="text-center text-gray-500 mt-5 text-sm">
           Already registered?{" "}
-          <Link to="/login" className="text-orange-600 font-semibold">
+          <Link
+            to="/login"
+            state={{ from: location.state?.from }}
+            className="text-orange-600 font-semibold"
+          >
             Log in
           </Link>
         </p>

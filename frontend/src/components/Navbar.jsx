@@ -1,3 +1,4 @@
+
 import { Link, NavLink } from "react-router-dom";
 
 export default function Navbar() {
@@ -9,6 +10,7 @@ export default function Navbar() {
 
       <div className="flex items-center gap-8 text-sm font-medium">
         <NavLink to="/restaurants">Order Food</NavLink>
+        <NavLink to="/group-orders">Group Orders</NavLink>
         <NavLink to="/mcp">MCP Playground</NavLink>
         <NavLink to="/genie">Genie AI</NavLink>
         <NavLink to="/orders">My Orders</NavLink>

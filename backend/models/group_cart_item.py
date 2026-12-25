@@ -16,5 +16,8 @@ class GroupCartItem(Base):
 
     dish_id = Column(String, ForeignKey("dishes.id"), nullable=False)
 
+    dish_name = Column(String, nullable=True)
+
     quantity = Column(Integer, default=1)
+
     unit_price = Column(Float, nullable=False)

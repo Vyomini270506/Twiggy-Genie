@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 
 const MCP_URL =
-  "https://tion-camps-paper-formats.trycloudflare.com/mcp";
+  "https://twiggy-mcp-server-ir14.onrender.com/mcp";
 
 const guides = {
   Claude: {

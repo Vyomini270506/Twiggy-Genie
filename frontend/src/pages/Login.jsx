@@ -1,10 +1,15 @@
 
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { login } from "../services/authService";
 
 export default function Login() {
   const navigate = useNavigate();
+  const location = useLocation();
+
+  const redirectTo = location.state?.from
+    ? `${location.state.from.pathname}${location.state.from.search || ""}${location.state.from.hash || ""}`
+    : "/restaurants";
 
   const [form, setForm] = useState({
     email: "",
@@ -25,7 +30,7 @@ export default function Login() {
 
     try {
       await login(form);
-      navigate("/restaurants");
+      navigate(redirectTo, { replace: true });
     } catch (err) {
       setError(
         err.response?.data?.detail || "Login failed. Check your credentials."
@@ -80,7 +85,11 @@ export default function Login() {
 
         <p className="text-center text-gray-500 mt-6 text-sm">
           Don't have an account?{" "}
-          <Link to="/signup" className="text-orange-600 font-semibold">
+          <Link
+            to="/signup"
+            state={{ from: location.state?.from }}
+            className="text-orange-600 font-semibold"
+          >
             Sign up
           </Link>
         </p>

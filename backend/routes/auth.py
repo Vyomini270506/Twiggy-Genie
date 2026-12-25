@@ -175,3 +175,12 @@ def generate_eval_token(data: dict, db: Session = Depends(get_db)):
     return {
         "token": create_access_token(user.id)
     }
+
+# Get currently logged-in user
+@router.get("/me")
+def get_me(user: User = Depends(get_current_user)):
+    return {
+        "id": user.id,
+        "name": user.name,
+        "email": user.email
+    }

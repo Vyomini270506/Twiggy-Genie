@@ -4,7 +4,7 @@ from langchain.agents import create_agent
 from genie_agent.llm import llm
 from genie_agent.prompts import SYSTEM_PROMPT
 from genie_agent.mcp_client import get_mcp_tools
-
+import time
 
 def extract_text(content):
     """Convert Gemini/LangChain response content into displayable text."""
@@ -32,6 +32,7 @@ def extract_text(content):
     return ""
 
 
+
 async def run_agent(user_message: str, access_token: str, chat_history=None):
 
     if not user_message or not user_message.strip():
@@ -43,41 +44,37 @@ async def run_agent(user_message: str, access_token: str, chat_history=None):
     print("\n========== TWIGGY GENIE ==========")
     print("User:", user_message)
 
-    # Connect to the existing MCP server.
+    # 1. MCP tool discovery
+    start = time.perf_counter()
     tools = await get_mcp_tools(access_token)
+    print("MCP discovery:", round(time.perf_counter() - start, 2), "sec")
 
     print("MCP tools discovered:", [tool.name for tool in tools])
 
-    # Create the LangChain agent.
+    # 2. Agent creation
+    start = time.perf_counter()
     agent = create_agent(
         model=llm,
         tools=tools,
         system_prompt=SYSTEM_PROMPT
     )
+    print("Agent creation:", round(time.perf_counter() - start, 2), "sec")
 
+    # 3. Prepare conversation
     messages = list(chat_history or [])
     messages.append({
         "role": "user",
         "content": user_message.strip()
     })
 
-    # Execute the agent.
-    result = await agent.ainvoke({
-        "messages": messages
-    })
+    # 4. Execute agent
+    start = time.perf_counter()
+    result = await agent.ainvoke({"messages": messages})
+    print("LLM + tool execution:", round(time.perf_counter() - start, 2), "sec")
 
     returned_messages = result.get("messages", [])
 
-    print("\nAgent messages:", len(returned_messages))
-
-    for index, msg in enumerate(returned_messages):
-        print(
-            f"Message {index}:",
-            "type =", getattr(msg, "type", "unknown"),
-            "content =", repr(getattr(msg, "content", None))[:500]
-        )
-
-    # Find the last non-empty AI response.
+    # Find final AI response
     assistant_response = ""
 
     for msg in reversed(returned_messages):
@@ -91,12 +88,9 @@ async def run_agent(user_message: str, access_token: str, chat_history=None):
             break
 
     if not assistant_response:
-        print("ERROR: Agent completed without a final AI response.")
-        raise RuntimeError(
-            "Gemini did not return a final text response."
-        )
+        raise RuntimeError("Gemini did not return a final text response.")
 
-    # Return serializable conversation history.
+    # Serialize conversation history
     serializable_history = []
 
     for msg in returned_messages:
@@ -113,7 +107,7 @@ async def run_agent(user_message: str, access_token: str, chat_history=None):
                 "content": content
             })
 
-    print("\nGENIE FINAL RESPONSE:", assistant_response)
+    print("GENIE FINAL RESPONSE:", assistant_response)
     print("=================================\n")
 
     return {

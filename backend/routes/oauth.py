@@ -123,7 +123,10 @@ def authorize_page(request: Request, db: Session = Depends(get_db)):
 
     if not params.get("code_challenge") or not params.get("state"):
         raise HTTPException(400, "Missing PKCE challenge or state")
-
+    
+    print("RECEIVED RESOURCE:", repr(params.get("resource")))
+    print("EXPECTED RESOURCE:", repr(RESOURCE))
+    
     if params.get("resource") != RESOURCE:
         raise HTTPException(400, "Invalid resource")
 

@@ -1,30 +1,25 @@
 
-from langchain.agents import create_agent
+import asyncio
+import json
+import time
+
+from langchain_core.messages import HumanMessage, AIMessage, ToolMessage
 
 from genie_agent.llm import llm
 from genie_agent.prompts import SYSTEM_PROMPT
 from genie_agent.mcp_client import get_mcp_tools
-import time
+
 
 def extract_text(content):
-    """Convert Gemini/LangChain response content into displayable text."""
-
     if isinstance(content, str):
         return content
 
     if isinstance(content, list):
-        parts = []
-
-        for block in content:
-            if isinstance(block, str):
-                parts.append(block)
-            elif isinstance(block, dict):
-                if block.get("type") == "text":
-                    parts.append(block.get("text", ""))
-                elif block.get("text"):
-                    parts.append(block["text"])
-
-        return "\n".join(part for part in parts if part)
+        return "\n".join(
+            block.get("text", "") if isinstance(block, dict)
+            else str(block)
+            for block in content
+        )
 
     if isinstance(content, dict):
         return content.get("text", "")
@@ -32,8 +27,7 @@ def extract_text(content):
     return ""
 
 
-
-async def run_agent(user_message: str, access_token: str, chat_history=None):
+async def run_agent(user_message, access_token, chat_history=None):
 
     if not user_message or not user_message.strip():
         raise ValueError("User message cannot be empty.")
@@ -41,76 +35,114 @@ async def run_agent(user_message: str, access_token: str, chat_history=None):
     if not access_token:
         raise ValueError("User authentication is required.")
 
+    total_start = time.perf_counter()
+
     print("\n========== TWIGGY GENIE ==========")
     print("User:", user_message)
 
-    # 1. MCP tool discovery
+    # 1. Get cached MCP tools
     start = time.perf_counter()
     tools = await get_mcp_tools(access_token)
-    print("MCP discovery:", round(time.perf_counter() - start, 2), "sec")
+    tool_map = {tool.name: tool for tool in tools}
 
-    print("MCP tools discovered:", [tool.name for tool in tools])
+    print("MCP discovery:", round(time.perf_counter() - start, 2))
 
-    # 2. Agent creation
-    start = time.perf_counter()
-    agent = create_agent(
-        model=llm,
-        tools=tools,
-        system_prompt=SYSTEM_PROMPT
-    )
-    print("Agent creation:", round(time.perf_counter() - start, 2), "sec")
+    # 2. Prepare conversation
+    messages = [
+        HumanMessage(content=m["content"])
+        if m["role"] == "user"
+        else AIMessage(content=m["content"])
+        for m in (chat_history or [])
+        if m.get("role") in ("user", "assistant")
+    ]
 
-    # 3. Prepare conversation
-    messages = list(chat_history or [])
-    messages.append({
-        "role": "user",
-        "content": user_message.strip()
-    })
+    messages.append(HumanMessage(content=user_message.strip()))
 
-    # 4. Execute agent
-    start = time.perf_counter()
-    result = await agent.ainvoke({"messages": messages})
-    print("LLM + tool execution:", round(time.perf_counter() - start, 2), "sec")
+    model = llm.bind_tools(tools)
 
-    returned_messages = result.get("messages", [])
+    # 3. Execute at most 3 model/tool rounds
+    for iteration in range(3):
 
-    # Find final AI response
-    assistant_response = ""
+        start = time.perf_counter()
 
-    for msg in reversed(returned_messages):
-        if getattr(msg, "type", None) != "ai":
-            continue
+        response = await model.ainvoke([
+            ("system", SYSTEM_PROMPT),
+            *messages
+        ])
 
-        text = extract_text(getattr(msg, "content", ""))
+        print(
+            f"Gemini call {iteration + 1}:",
+            round(time.perf_counter() - start, 2),
+            "sec"
+        )
 
-        if text.strip():
-            assistant_response = text.strip()
+        messages.append(response)
+
+        if not response.tool_calls:
+            answer = extract_text(response.content).strip()
+
+            if not answer:
+                raise RuntimeError("Gemini returned an empty response.")
+
             break
 
-    if not assistant_response:
-        raise RuntimeError("Gemini did not return a final text response.")
+        # 4. Execute independent tool calls concurrently
+        async def execute_tool(call):
+            name = call["name"]
 
-    # Serialize conversation history
+            if name not in tool_map:
+                raise RuntimeError(f"Unknown tool: {name}")
+
+            start = time.perf_counter()
+
+            result = await tool_map[name].ainvoke(
+                call.get("args", {})
+            )
+
+            print(
+                f"Tool {name}:",
+                round(time.perf_counter() - start, 2),
+                "sec"
+            )
+
+            return ToolMessage(
+                content=json.dumps(result, default=str),
+                tool_call_id=call["id"]
+            )
+
+        results = await asyncio.gather(
+            *(execute_tool(call) for call in response.tool_calls)
+        )
+
+        messages.extend(results)
+
+    else:
+        raise RuntimeError("Genie exceeded its maximum tool iterations.")
+
+    # 5. Serialize history
     serializable_history = []
 
-    for msg in returned_messages:
-        msg_type = getattr(msg, "type", None)
-
-        if msg_type not in ("human", "ai"):
+    for msg in messages:
+        if isinstance(msg, HumanMessage):
+            role = "user"
+        elif isinstance(msg, AIMessage):
+            role = "assistant"
+        else:
             continue
 
-        content = extract_text(getattr(msg, "content", ""))
+        content = extract_text(msg.content)
 
         if content.strip():
             serializable_history.append({
-                "role": "user" if msg_type == "human" else "assistant",
+                "role": role,
                 "content": content
             })
 
-    print("GENIE FINAL RESPONSE:", assistant_response)
+    print("Total time:", round(time.perf_counter() - total_start, 2))
+    print("GENIE FINAL RESPONSE:", answer)
     print("=================================\n")
 
     return {
-        "response": assistant_response,
+        "response": answer,
         "chat_history": serializable_history
     }

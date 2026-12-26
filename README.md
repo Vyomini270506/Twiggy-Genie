@@ -6,6 +6,21 @@ Twiggy Genie combines a food-ordering web application with **Twiggy Genie**, a c
 
 > This documentation describes the repository implementation. Deployment URLs and secret values are intentionally not embedded here; configure them through environment variables and the frontend MCP connection settings.
 
+## Tech Stack
+
+| Layer | Technologies |
+|:---|:---|
+| **Frontend** | React 19, Vite, Tailwind CSS |
+| **Backend** | Python, FastAPI |
+| **Database** | PostgreSQL, Neon, SQLAlchemy |
+| **AI Agent** | LangChain, Google Gemini |
+| **MCP Server** | FastMCP, Model Context Protocol |
+| **Authentication** | JWT, OAuth 2.0, Authorization Code Flow, PKCE |
+| **API Communication** | REST APIs, HTTP, Streamable HTTP |
+| **Frontend HTTP Client** | Axios |
+| **Deployment** | Vercel, Cloudflare Tunnel |
+| **Version Control** | Git, GitHub |
+
 ## Features
 
 ### Food ordering website

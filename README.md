@@ -18,7 +18,7 @@ Twiggy Genie combines a food-ordering web application with **Twiggy Genie**, a c
 | **Authentication** | JWT, OAuth 2.0, Authorization Code Flow, PKCE |
 | **API Communication** | REST APIs, HTTP, Streamable HTTP |
 | **Frontend HTTP Client** | Axios |
-| **Deployment** | Vercel, Cloudflare Tunnel |
+| **Deployment** | Vercel, Render |
 | **Version Control** | Git, GitHub |
 
 ## Features

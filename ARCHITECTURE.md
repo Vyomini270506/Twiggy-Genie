@@ -88,11 +88,15 @@ sequenceDiagram
     Browser->>API: POST /cart/items
     API->>API: Validate dish and user constraints
     API->>DB: Save cart item
+
     Browser->>API: POST /orders/preview
     API->>API: Validate cart and profile
-    API->>DB: Save cart snapshot and confirmation ID
-    API-->>Browser: Return preview and confirmation ID
+    API->>DB: Save cart snapshot
+    API->>DB: Create confirmation ID
+    API-->>Browser: Return order preview
+
     Note over Browser: User reviews the order
+
     Browser->>API: POST /orders/place
     API->>DB: Validate confirmation ID
     API->>DB: Create order and order items

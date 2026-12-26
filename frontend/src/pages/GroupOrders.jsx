@@ -676,7 +676,7 @@ export default function GroupOrders() {
   // GROUP LIST / CREATE
   if (!group) {
     return (
-      <main className="min-h-[calc(100vh-4rem)] bg-[#F8F4FF] pb-20">
+      <main className="w-full min-w-0 max-w-full overflow-x-clip min-h-[calc(100vh-4rem)] bg-[#F8F4FF] pb-20">
         {/* Full-bleed dark editorial header */}
         <section className="bg-grid-dark relative overflow-hidden bg-[#0A0512] text-white">
           <InteractiveGlowField />
@@ -729,7 +729,7 @@ export default function GroupOrders() {
           </div>
         </section>
 
-        <div className="mx-auto max-w-[1440px] px-4 pt-12 sm:px-8 lg:px-10">
+        <main className="w-full min-w-0 max-w-full overflow-x-clip min-h-[calc(100vh-4rem)] bg-[#F8F4FF] pb-20">
           <Notice type="success" onClose={() => setMessage("")}>
             {message}
           </Notice>
@@ -737,10 +737,10 @@ export default function GroupOrders() {
             {error}
           </Notice>
 
-          <div className="grid items-start gap-8 lg:grid-cols-[0.88fr_1.12fr]">
+          <div className="grid w-full min-w-0 grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,0.88fr)_minmax(0,1.12fr)]">
             {/* CREATE GROUP */}
-            <Reveal direction="left">
-              <section className="border border-purple-950/15 bg-white p-7 sm:p-8">
+            <Reveal direction="left" className="w-full min-w-0">
+              <section className="w-full min-w-0 border border-purple-950/15 bg-white p-4 sm:p-8">
                 <p className="mb-1 font-mono text-[10px] uppercase tracking-[0.18em] text-violet-700">
                   New Session
                 </p>
@@ -850,7 +850,7 @@ export default function GroupOrders() {
             </Reveal>
 
             {/* YOUR GROUPS */}
-            <Reveal direction="right" delay={80}>
+            <Reveal direction="right" delay={80} className="w-full min-w-0">
               <section>
                 <div className="mb-5 flex items-end justify-between gap-4 border-b border-purple-950/15 pb-4">
                   <div>
@@ -961,7 +961,7 @@ export default function GroupOrders() {
               </section>
             </Reveal>
           </div>
-        </div>
+          </main>
       </main>
     );
   }

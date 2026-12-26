@@ -84,19 +84,22 @@ sequenceDiagram
     participant Browser
     participant API as Commerce API
     participant DB as PostgreSQL
+
     Browser->>API: POST /cart/items
-    API->>API: Validate availability, restaurant open state, diet and allergens
-    API->>DB: Persist active cart item for current user
+    API->>API: Validate dish and user constraints
+    API->>DB: Save cart item
     Browser->>API: POST /orders/preview
-    API->>API: Revalidate cart and profile constraints
-    API->>DB: Store cart snapshot + one-time confirmation ID
-    API-->>Browser: Items, total, address, confirmation ID, expiry
-    Note over Browser: User reviews and explicitly confirms
-    Browser->>API: POST /orders/place with confirmation ID
-    API->>DB: Validate owner, expiry, unused state and extra budget confirmation
-    API->>DB: Create order/items/status history; close cart; consume confirmation
-    API->>API: Schedule BackgroundTask status simulator
-    API-->>Browser: Order ID and PLACED status
+    API->>API: Validate cart and profile
+    API->>DB: Save cart snapshot and confirmation ID
+    API-->>Browser: Return preview and confirmation ID
+    Note over Browser: User reviews the order
+    Browser->>API: POST /orders/place
+    API->>DB: Validate confirmation ID
+    API->>DB: Create order and order items
+    API->>DB: Mark cart checked out
+    API->>DB: Mark confirmation as used
+    API->>API: Start order status simulator
+    API-->>Browser: Return order ID and PLACED status
 ```
 
 The preview confirmation is stored server-side and is bound to the authenticated user and cart snapshot. The implementation sets a ten-minute expiry and rejects invalid, expired, or already-used IDs. If the preview total exceeds the saved profile budget or ₹2,000, the placement request must include `additional_confirmation: true`.

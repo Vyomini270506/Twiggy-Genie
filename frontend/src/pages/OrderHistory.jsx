@@ -1,8 +1,50 @@
 
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Package, ArrowRight, ShoppingBag } from "lucide-react";
+import {
+  Package,
+  ArrowRight,
+  ShoppingBag,
+  AlertCircle,
+  CheckCircle2,
+  Truck,
+  XCircle,
+  Clock,
+  Users,
+} from "lucide-react";
+import { motion } from "framer-motion";
 import { getOrderHistory } from "../services/orderService";
+import { Reveal, PLAYFUL_SPRING } from "../components/ScrollEffects";
+import { SplitCharHeading, TextScramble } from "../components/TextAnimations";
+
+const getStatusMeta = (status) => {
+  switch (status) {
+    case "DELIVERED":
+      return {
+        label: "Delivered",
+        color: "text-emerald-700",
+        Icon: CheckCircle2,
+      };
+    case "CANCELLED":
+      return {
+        label: "Cancelled",
+        color: "text-pink-700",
+        Icon: XCircle,
+      };
+    case "OUT_FOR_DELIVERY":
+      return {
+        label: "Out for delivery",
+        color: "text-violet-700",
+        Icon: Truck,
+      };
+    default:
+      return {
+        label: status.replaceAll("_", " "),
+        color: "text-fuchsia-700",
+        Icon: Clock,
+      };
+  }
+};
 
 export default function OrderHistory() {
   const [orders, setOrders] = useState([]);
@@ -26,135 +68,195 @@ export default function OrderHistory() {
     fetchOrders();
   }, []);
 
-  const getStatusStyle = (status) => {
-    switch (status) {
-      case "DELIVERED":
-        return "bg-green-100 text-green-700";
-      case "CANCELLED":
-        return "bg-red-100 text-red-700";
-      case "OUT_FOR_DELIVERY":
-        return "bg-blue-100 text-blue-700";
-      default:
-        return "bg-yellow-100 text-yellow-700";
-    }
-  };
-
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        Loading your orders...
-      </div>
+      <main className="mx-auto max-w-5xl px-4 py-12 sm:px-8">
+        <div className="skeleton mb-8 h-12 w-52" />
+        <div className="space-y-4">
+          <div className="skeleton h-44" />
+          <div className="skeleton h-44" />
+        </div>
+      </main>
     );
   }
 
   if (error) {
     return (
-      <div className="min-h-screen flex items-center justify-center text-red-600">
-        {error}
-      </div>
+      <main className="flex min-h-[65vh] flex-col items-center justify-center gap-3 px-4 text-center">
+        <AlertCircle size={26} className="text-pink-600" />
+        <p className="text-sm font-medium text-[#120722]">{error}</p>
+      </main>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 px-4 py-10">
-      <div className="max-w-4xl mx-auto">
+    <main className="min-h-[calc(100vh-4rem)] bg-[#F8F4FF] px-4 py-12 sm:px-8 sm:py-16">
+      <div className="mx-auto max-w-5xl">
+        <div className="animate-fade-in mb-10 flex flex-wrap items-end justify-between gap-4 border-b border-purple-950/15 pb-6">
+          <div>
+            <p className="mb-2 font-mono text-[11px] uppercase tracking-[0.2em] text-violet-700">
+              <TextScramble text="Activity Ledger" />
+            </p>
+            <h1 className="font-display text-5xl font-bold uppercase leading-[0.94] text-[#120722] sm:text-6xl">
+              <SplitCharHeading
+                text="My Orders"
+                hoverColor="#ec4899"
+                stagger={0.032}
+              />
+            </h1>
+          </div>
 
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-gray-900">
-            My Orders
-          </h1>
-          <p className="text-gray-500 mt-2">
-            Track and manage your previous orders.
-          </p>
+          {orders.length > 0 && (
+            <span className="font-mono text-xs uppercase tracking-[0.14em] tabular-nums text-purple-900/55">
+              {String(orders.length).padStart(2, "0")}{" "}
+              {orders.length === 1 ? "Order" : "Orders"}
+            </span>
+          )}
         </div>
 
         {orders.length === 0 ? (
-          <div className="bg-white rounded-2xl p-12 text-center shadow-sm">
-            <ShoppingBag size={48} className="mx-auto text-gray-400 mb-4" />
-            <h2 className="text-xl font-semibold">
-              No orders yet
-            </h2>
-            <p className="text-gray-500 mt-2">
-              Your delicious journey starts here!
-            </p>
-            <Link
-              to="/restaurants"
-              className="inline-block mt-6 bg-orange-500 text-white px-6 py-3 rounded-xl hover:bg-orange-600"
-            >
-              Explore Restaurants
-            </Link>
-          </div>
-        ) : (
-          <div className="space-y-5">
-            {orders.map((order) => (
-              <div
-                key={order.order_id}
-                className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100"
+          <Reveal>
+            <div className="border border-dashed border-purple-950/25 bg-white px-6 py-20 text-center">
+              <ShoppingBag
+                size={28}
+                className="mx-auto mb-4 text-purple-400"
+              />
+              <h2 className="font-display text-3xl font-bold uppercase text-[#120722]">
+                No orders yet
+              </h2>
+              <p className="mt-2 text-sm text-purple-950/60">
+                Your order history will appear here once you place your first
+                meal.
+              </p>
+              <Link
+                to="/restaurants"
+                className="brand-gradient-hover mt-7 inline-flex h-11 items-center gap-2 px-7 text-xs font-semibold uppercase tracking-[0.12em] text-white"
               >
-                <div className="flex flex-wrap justify-between gap-4">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <Package className="text-orange-500" size={20} />
-                      <h2 className="font-semibold text-lg">
-                        Order #{order.order_id}
-                      </h2>
+                Explore Restaurants
+                <ArrowRight size={14} />
+              </Link>
+            </div>
+          </Reveal>
+        ) : (
+          <div className="divide-y divide-purple-950/15 border border-purple-950/15 bg-white">
+            {orders.map((order, idx) => {
+              const { label, color, Icon } = getStatusMeta(order.status);
+
+              return (
+                <Reveal key={order.order_id} delay={(idx % 5) * 65}>
+                  <motion.article
+                    whileHover={{ x: 5 }}
+                    transition={PLAYFUL_SPRING}
+                    className="transition-colors hover:bg-[#F8F4FF]/65"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-4 border-b border-purple-950/10 px-6 py-5">
+                      <div className="flex items-center gap-4">
+                        <motion.div
+                          whileHover={{ rotate: -10, scale: 1.12 }}
+                          transition={PLAYFUL_SPRING}
+                          className="flex h-10 w-10 items-center justify-center bg-[#0A0512] text-pink-400"
+                        >
+                          <Package size={16} />
+                        </motion.div>
+
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h2 className="font-mono text-sm font-semibold tabular-nums text-[#120722]">
+                              ORDER #{order.order_id}
+                            </h2>
+
+                            {order.is_group_order && (
+                              <span className="inline-flex items-center gap-1 bg-violet-100 px-2 py-1 font-mono text-[9px] font-semibold uppercase tracking-wider text-violet-700">
+                                <Users size={11} />
+                                Group Order
+                              </span>
+                            )}
+                          </div>
+
+                          <p className="font-mono text-[11px] tabular-nums text-purple-900/50">
+                            {new Date(order.created_at).toLocaleString()}
+                          </p>
+                        </div>
+                      </div>
+
+                      <span
+                        className={`inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] ${color}`}
+                      >
+                        <Icon size={13} />
+                        {label}
+                      </span>
                     </div>
 
-                    <p className="text-sm text-gray-500 mt-2">
-                      {new Date(order.created_at).toLocaleString()}
-                    </p>
-                  </div>
+                    <div className="space-y-3 px-6 py-5">
+                      {order.items.map((item, index) => (
+                        <div
+                          key={index}
+                          className="flex items-center justify-between gap-4 text-sm"
+                        >
+                          <div>
+                            <span className="text-purple-950/75">
+                              {item.dish_name}{" "}
+                              <span className="font-mono text-xs tabular-nums text-purple-900/40">
+                                × {item.quantity}
+                              </span>
+                            </span>
 
-                  <span
-                    className={`h-fit px-3 py-1 rounded-full text-sm font-medium ${getStatusStyle(order.status)}`}
-                  >
-                    {order.status.replaceAll("_", " ")}
-                  </span>
-                </div>
+                            {order.is_group_order && item.added_by && (
+                              <p className="mt-1 text-[10px] text-violet-600">
+                                Added by {item.added_by}
+                              </p>
+                            )}
+                          </div>
 
-                <div className="border-t my-4" />
-
-                <div className="space-y-2">
-                  {order.items.map((item, index) => (
-                    <div
-                      key={index}
-                      className="flex justify-between text-sm"
-                    >
-                      <span className="text-gray-700">
-                        {item.dish_name} × {item.quantity}
-                      </span>
-                      <span className="font-medium">
-                        ₹{item.unit_price * item.quantity}
-                      </span>
+                          <span className="font-mono text-sm font-medium tabular-nums text-[#120722]">
+                            ₹
+                            {(
+                              Number(item.unit_price) *
+                              Number(item.quantity)
+                            ).toFixed(2)}
+                          </span>
+                        </div>
+                      ))}
                     </div>
-                  ))}
-                </div>
 
-                <div className="border-t my-4" />
+                    <div className="flex flex-wrap items-center justify-between gap-4 border-t border-purple-950/10 bg-[#F1E9FF]/45 px-6 py-4">
+                      <div>
+                        <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-purple-900/55">
+                          Total Group Order
+                        </p>
 
-                <div className="flex justify-between items-center">
-                  <div>
-                    <p className="text-gray-500 text-sm">
-                      Total Amount
-                    </p>
-                    <p className="text-xl font-bold">
-                      ₹{order.total}
-                    </p>
-                  </div>
+                        <p className="font-mono text-lg font-bold tabular-nums text-[#120722]">
+                          ₹{Number(order.total).toFixed(2)}
+                        </p>
 
-                  <Link
-                    to={`/orders/${order.order_id}`}
-                    className="flex items-center gap-2 text-orange-600 font-medium hover:text-orange-700"
-                  >
-                    View Details
-                    <ArrowRight size={17} />
-                  </Link>
-                </div>
-              </div>
-            ))}
+                        {order.is_group_order && (
+                          <p className="mt-1 text-xs font-medium text-violet-700">
+                            Your contribution: ₹
+                            {Number(order.my_contribution || 0).toFixed(2)}
+                          </p>
+                        )}
+                      </div>
+
+                      {!order.is_group_order && (
+                        <Link
+                          to={`/orders/${order.order_id}`}
+                          className="group inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-violet-700 hover:text-pink-600"
+                        >
+                          <span className="link-underline">View Details</span>
+                          <ArrowRight
+                            size={14}
+                            className="transition-transform group-hover:translate-x-1"
+                          />
+                        </Link>
+                      )}
+                    </div>
+                  </motion.article>
+                </Reveal>
+              );
+            })}
           </div>
         )}
       </div>
-    </div>
+    </main>
   );
 }

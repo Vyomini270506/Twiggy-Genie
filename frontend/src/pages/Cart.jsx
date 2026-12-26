@@ -1,15 +1,29 @@
-
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
-  Trash2, ShoppingBag, ArrowLeft, RefreshCw, Plus, Minus
+  Trash2,
+  ShoppingBag,
+  ArrowLeft,
+  RefreshCw,
+  Plus,
+  Minus,
+  AlertCircle,
+  ArrowRight,
 } from "lucide-react";
 
+import { motion, AnimatePresence } from "framer-motion";
 import {
   getCart,
   removeCartItem,
-  updateCartQuantity
+  updateCartQuantity,
 } from "../services/cartService";
+import {
+  Reveal,
+  Magnetic,
+  PLAYFUL_SPRING,
+  BOUNCY_SPRING,
+} from "../components/ScrollEffects";
+import { SplitCharHeading, TextScramble } from "../components/TextAnimations";
 
 export default function Cart() {
   const navigate = useNavigate();
@@ -33,7 +47,10 @@ export default function Cart() {
         total: data.total || 0,
       });
     } catch (err) {
-      if (err.response?.status === 401 || !localStorage.getItem("twiggy_access_token")) {
+      if (
+        err.response?.status === 401 ||
+        !localStorage.getItem("twiggy_access_token")
+      ) {
         setError("Please log in to view your cart.");
       } else {
         setError(err.response?.data?.detail || "Could not load your cart.");
@@ -77,155 +94,255 @@ export default function Cart() {
     }
   };
 
+  const totalUnits = cart.items.reduce((sum, item) => sum + item.quantity, 0);
+
   if (loading) {
     return (
-      <div className="min-h-[60vh] flex items-center justify-center text-gray-500">
-        Loading your cart...
-      </div>
+      <main className="mx-auto max-w-6xl px-4 py-14 sm:px-8">
+        <div className="skeleton mb-8 h-12 w-52" />
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+          <div className="space-y-4 lg:col-span-2">
+            <div className="skeleton h-28" />
+            <div className="skeleton h-28" />
+          </div>
+          <div className="skeleton h-72" />
+        </div>
+      </main>
     );
   }
 
   if (error && !cart.items.length) {
     return (
-      <div className="min-h-[60vh] flex flex-col items-center justify-center gap-4 px-4">
-        <p className="text-red-500">{error}</p>
+      <main className="flex min-h-[65vh] flex-col items-center justify-center gap-4 px-4 text-center">
+        <AlertCircle size={26} className="text-pink-600" />
+        <p className="text-sm font-medium text-[#120722]">{error}</p>
         {!localStorage.getItem("twiggy_access_token") ? (
-          <button onClick={() => navigate("/login")} className="bg-orange-500 text-white px-6 py-2 rounded-xl">
+          <button
+            onClick={() => navigate("/login")}
+            className="brand-gradient-hover h-11 px-7 text-xs font-semibold uppercase tracking-[0.12em] text-white"
+          >
             Log in
           </button>
         ) : (
-          <button onClick={fetchCart} className="bg-orange-500 text-white px-6 py-2 rounded-xl">
+          <button
+            onClick={fetchCart}
+            className="brand-gradient-hover h-11 px-7 text-xs font-semibold uppercase tracking-[0.12em] text-white"
+          >
             Try again
           </button>
         )}
-      </div>
+      </main>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 px-4 py-10">
-      <div className="max-w-5xl mx-auto">
-        <div className="flex items-center justify-between mb-8">
+    <main className="min-h-[calc(100vh-4rem)] bg-[#F8F4FF] px-4 py-12 sm:px-8 sm:py-16">
+      <div className="mx-auto max-w-6xl">
+        <div className="animate-fade-in mb-10 flex flex-wrap items-end justify-between gap-4 border-b border-purple-950/15 pb-6">
           <div>
-            <h1 className="text-3xl font-bold text-gray-900">Your Cart</h1>
-            <p className="text-gray-500 mt-1">
-              {cart.items.length} item(s) in your cart
+            <p className="mb-2 font-mono text-[11px] uppercase tracking-[0.2em] text-violet-700">
+              <TextScramble text="Checkout Bag" />
+            </p>
+            <h1 className="font-display text-5xl font-bold uppercase leading-[0.94] text-[#120722] sm:text-6xl">
+              <SplitCharHeading text="Your Cart" hoverColor="#ec4899" stagger={0.032} />
+            </h1>
+            <p className="mt-2 font-mono text-xs uppercase tracking-[0.14em] tabular-nums text-purple-900/55">
+              {String(cart.items.length).padStart(2, "0")}{" "}
+              {cart.items.length === 1 ? "Line Item" : "Line Items"}
             </p>
           </div>
 
-          <Link to="/restaurants" className="flex items-center gap-2 text-orange-600 hover:text-orange-700">
-            <ArrowLeft size={18} />
+          <Link
+            to="/restaurants"
+            className="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.14em] text-purple-950/65 transition-colors hover:text-violet-700"
+          >
+            <ArrowLeft size={14} />
             Continue shopping
           </Link>
         </div>
 
-        {error && <p className="mb-4 text-red-500">{error}</p>}
+        {error && (
+          <div className="mb-6 flex items-center gap-2.5 border border-pink-400 bg-pink-50 px-4 py-3 text-sm text-pink-900">
+            <AlertCircle size={16} className="shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
 
         {cart.items.length === 0 ? (
-          <div className="bg-white rounded-2xl shadow-sm p-12 text-center">
-            <ShoppingBag size={52} className="mx-auto text-gray-300 mb-4" />
-            <h2 className="text-xl font-semibold">Your cart is empty</h2>
-            <p className="text-gray-500 mt-2 mb-6">
-              Looks like you haven't added anything yet.
-            </p>
-            <Link to="/restaurants" className="inline-block bg-orange-500 hover:bg-orange-600 text-white px-6 py-3 rounded-xl">
-              Explore restaurants
-            </Link>
-          </div>
+          <Reveal>
+            <div className="border border-dashed border-purple-950/25 bg-white px-6 py-20 text-center">
+              <ShoppingBag size={28} className="mx-auto mb-4 text-purple-400" />
+              <h2 className="font-display text-3xl font-bold uppercase text-[#120722]">
+                Your cart is empty
+              </h2>
+              <p className="mt-2 text-sm text-purple-950/60">
+                Looks like you haven't added anything yet.
+              </p>
+              <Link
+                to="/restaurants"
+                className="brand-gradient-hover mt-7 inline-flex h-11 items-center gap-2 px-7 text-xs font-semibold uppercase tracking-[0.12em] text-white"
+              >
+                Explore restaurants
+                <ArrowRight size={14} />
+              </Link>
+            </div>
+          </Reveal>
         ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div className="lg:col-span-2 space-y-4">
-              {cart.items.map((item) => (
-                <div
-                  key={item.item_id}
-                  className="bg-white rounded-2xl shadow-sm p-5 flex items-center justify-between gap-4"
-                >
-                  <div className="min-w-0">
-                    <h3 className="font-semibold text-gray-900">
-                      {item.dish_name}
-                    </h3>
+          <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-3">
+            {/* Cart Ledger */}
+            <Reveal className="lg:col-span-2">
+              <div className="divide-y divide-purple-950/12 border border-purple-950/15 bg-white">
+                <AnimatePresence initial={false}>
+                  {cart.items.map((item) => (
+                    <motion.div
+                      key={item.item_id}
+                      layout
+                      initial={{ opacity: 0, x: -16 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      exit={{ opacity: 0, x: 40, height: 0, paddingTop: 0, paddingBottom: 0 }}
+                      transition={PLAYFUL_SPRING}
+                      className="flex flex-wrap items-center justify-between gap-4 overflow-hidden p-6 transition-colors hover:bg-[#F8F4FF]/60"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <h3 className="font-display text-2xl font-bold uppercase text-[#120722]">
+                          {item.dish_name}
+                        </h3>
+                        <p className="mt-1 font-mono text-xs tabular-nums text-purple-900/55">
+                          ₹{Number(item.unit_price).toFixed(2)} EACH
+                        </p>
+                        <motion.p
+                          key={item.subtotal}
+                          initial={{ scale: 1.16, color: "#ec4899" }}
+                          animate={{ scale: 1, color: "#5b21b6" }}
+                          transition={BOUNCY_SPRING}
+                          className="mt-2 inline-block font-mono text-sm font-semibold tabular-nums"
+                        >
+                          ₹{Number(item.subtotal).toFixed(2)}
+                        </motion.p>
+                      </div>
 
-                    <p className="text-sm text-gray-500 mt-1">
-                      ₹{Number(item.unit_price).toFixed(2)} each
-                    </p>
+                      <div className="flex items-center gap-2">
+                        <div className="flex items-center border border-purple-950/20 bg-[#F8F4FF]">
+                          <motion.button
+                            type="button"
+                            whileTap={{ scale: 0.82 }}
+                            transition={BOUNCY_SPRING}
+                            onClick={() => handleQuantityChange(item, -1)}
+                            disabled={
+                              updatingId === item.item_id || item.quantity <= 1
+                            }
+                            aria-label={`Decrease quantity of ${item.dish_name}`}
+                            className="flex h-9 w-9 items-center justify-center text-[#120722] transition-colors hover:bg-purple-200/60 disabled:opacity-35"
+                          >
+                            <Minus size={13} />
+                          </motion.button>
 
-                    <p className="font-semibold text-gray-800 mt-2">
-                      ₹{Number(item.subtotal).toFixed(2)}
-                    </p>
+                          <motion.span
+                            key={item.quantity}
+                            initial={{ scale: 1.45, y: -3 }}
+                            animate={{ scale: 1, y: 0 }}
+                            transition={PLAYFUL_SPRING}
+                            className="min-w-[2.25rem] text-center font-mono text-sm font-semibold tabular-nums text-[#120722]"
+                          >
+                            {item.quantity}
+                          </motion.span>
+
+                          <motion.button
+                            type="button"
+                            whileTap={{ scale: 0.82 }}
+                            transition={BOUNCY_SPRING}
+                            onClick={() => handleQuantityChange(item, 1)}
+                            disabled={updatingId === item.item_id}
+                            aria-label={`Increase quantity of ${item.dish_name}`}
+                            className="flex h-9 w-9 items-center justify-center text-[#120722] transition-colors hover:bg-purple-200/60 disabled:opacity-35"
+                          >
+                            <Plus size={13} />
+                          </motion.button>
+                        </div>
+
+                        <motion.button
+                          type="button"
+                          whileHover={{ scale: 1.1, rotate: 8 }}
+                          whileTap={{ scale: 0.86 }}
+                          transition={PLAYFUL_SPRING}
+                          onClick={() => handleRemove(item.item_id)}
+                          disabled={
+                            removingId === item.item_id ||
+                            updatingId === item.item_id
+                          }
+                          className="flex h-9 w-9 items-center justify-center border border-purple-950/15 text-purple-950/50 transition-colors hover:border-pink-500 hover:text-pink-600 disabled:opacity-50"
+                          title="Remove item"
+                          aria-label={`Remove ${item.dish_name}`}
+                        >
+                          {removingId === item.item_id ? (
+                            <RefreshCw size={14} className="animate-spin" />
+                          ) : (
+                            <Trash2 size={14} />
+                          )}
+                        </motion.button>
+                      </div>
+                    </motion.div>
+                  ))}
+                </AnimatePresence>
+              </div>
+            </Reveal>
+
+            {/* Dark Onyx-Plum Sticky Summary */}
+            <Reveal delay={100} className="lg:sticky lg:top-24">
+              <aside className="bg-[#0A0512] p-7 text-white">
+                <p className="mb-1 font-mono text-[10px] uppercase tracking-[0.18em] text-pink-300">
+                  Receipt Preview
+                </p>
+                <h2 className="font-display text-3xl font-bold uppercase text-white">
+                  Order Summary
+                </h2>
+
+                <div className="mt-6 space-y-3 border-t border-purple-300/15 pt-5 text-sm">
+                  <div className="flex justify-between text-purple-200/75">
+                    <span>Items</span>
+                    <span className="font-mono tabular-nums text-white">
+                      {totalUnits}
+                    </span>
                   </div>
 
-                  <div className="flex items-center gap-3">
-                    <div className="flex items-center border rounded-xl">
-                      <button
-                        onClick={() => handleQuantityChange(item, -1)}
-                        disabled={updatingId === item.item_id || item.quantity <= 1}
-                        className="p-2 hover:bg-gray-100 rounded-l-xl disabled:opacity-40"
-                      >
-                        <Minus size={16} />
-                      </button>
-
-                      <span className="px-3 font-semibold">
-                        {item.quantity}
-                      </span>
-
-                      <button
-                        onClick={() => handleQuantityChange(item, 1)}
-                        disabled={updatingId === item.item_id}
-                        className="p-2 hover:bg-gray-100 rounded-r-xl disabled:opacity-40"
-                      >
-                        <Plus size={16} />
-                      </button>
-                    </div>
-
-                    <button
-                      onClick={() => handleRemove(item.item_id)}
-                      disabled={removingId === item.item_id || updatingId === item.item_id}
-                      className="p-3 text-red-500 hover:bg-red-50 rounded-xl disabled:opacity-50"
-                      title="Remove item"
-                    >
-                      {removingId === item.item_id ? (
-                        <RefreshCw size={19} className="animate-spin" />
-                      ) : (
-                        <Trash2 size={19} />
-                      )}
-                    </button>
+                  <div className="flex justify-between text-purple-200/75">
+                    <span>Subtotal</span>
+                    <span className="font-mono tabular-nums text-white">
+                      ₹{Number(cart.total).toFixed(2)}
+                    </span>
                   </div>
                 </div>
-              ))}
-            </div>
 
-            <div className="bg-white rounded-2xl shadow-sm p-6 h-fit">
-              <h2 className="text-xl font-bold mb-5">Order Summary</h2>
+                <div className="mt-6 flex items-baseline justify-between border-t border-purple-300/15 pt-5">
+                  <span className="font-mono text-xs uppercase tracking-[0.14em] text-purple-200/75">
+                    Total
+                  </span>
+                  <span className="brand-gradient-text-light font-mono text-2xl font-bold tabular-nums">
+                    ₹{Number(cart.total).toFixed(2)}
+                  </span>
+                </div>
 
-              <div className="flex justify-between text-gray-600 mb-3">
-                <span>Items</span>
-                <span>{cart.items.reduce((sum, item) => sum + item.quantity, 0)}</span>
-              </div>
+                <Magnetic strength={0.14} className="mt-7 w-full">
+                  <button
+                    onClick={() => navigate("/checkout")}
+                    className="brand-gradient-hover group flex h-12 w-full items-center justify-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-white"
+                  >
+                    Proceed to checkout
+                    <ArrowRight
+                      size={15}
+                      className="transition-transform group-hover:translate-x-1"
+                    />
+                  </button>
+                </Magnetic>
 
-              <div className="flex justify-between text-gray-600 mb-4">
-                <span>Subtotal</span>
-                <span>₹{Number(cart.total).toFixed(2)}</span>
-              </div>
-
-              <div className="border-t pt-4 flex justify-between font-bold text-lg">
-                <span>Total</span>
-                <span>₹{Number(cart.total).toFixed(2)}</span>
-              </div>
-
-              <button
-                onClick={() => navigate("/checkout")}
-                className="w-full mt-6 bg-orange-500 hover:bg-orange-600 text-white font-semibold py-3 rounded-xl transition"
-              >
-                Proceed to checkout
-              </button>
-
-              <p className="text-xs text-gray-400 text-center mt-3">
-                Delivery charges and final amount will be confirmed at checkout.
-              </p>
-            </div>
+                <p className="mt-4 text-center font-mono text-[10px] uppercase tracking-[0.12em] text-purple-300/50">
+                  Final amount confirmed at checkout
+                </p>
+              </aside>
+            </Reveal>
           </div>
         )}
       </div>
-    </div>
+    </main>
   );
 }

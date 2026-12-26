@@ -1,4 +1,3 @@
-
 import { useState, useRef, useEffect } from "react";
 import {
   Send,
@@ -7,9 +6,21 @@ import {
   User,
   Loader2,
   RotateCcw,
+  ArrowUpRight,
+  AlertCircle,
 } from "lucide-react";
 
-import { agentAPI } from "../services/api";
+import { motion, AnimatePresence } from "framer-motion";
+import { agentAPI, isAgentConfigured } from "../services/uiCompatibility";
+import {
+  PLAYFUL_SPRING,
+  BOUNCY_SPRING,
+} from "../components/ScrollEffects";
+import {
+  SplitCharHeading,
+  TextScramble,
+  KineticTypewriter,
+} from "../components/TextAnimations";
 
 const INITIAL_MESSAGE = {
   role: "assistant",
@@ -50,23 +61,33 @@ export default function Genie() {
     ];
 
     setMessages(updatedMessages);
+
+    if (!isAgentConfigured) {
+      const configMsg =
+        "Genie AI agent is not configured yet. Connect VITE_AGENT_API_URL to chat with live recommendations.";
+      setError(configMsg);
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: "assistant",
+          content: configMsg,
+        },
+      ]);
+      return;
+    }
+
     setLoading(true);
 
     try {
-      // Send previous conversation messages to the agent.
-      const chatHistory = updatedMessages
-        .slice(1, -1)
-        .map((msg) => ({
-          role: msg.role,
-          content: msg.content,
-        }));
+      const chatHistory = updatedMessages.slice(1, -1).map((msg) => ({
+        role: msg.role,
+        content: msg.content,
+      }));
 
       const response = await agentAPI.post("/chat", {
         message: userMessage,
         chat_history: chatHistory,
       });
-
-      console.log("GENIE API RESPONSE:", response.data);
 
       const rawResponse = response.data?.response;
 
@@ -77,9 +98,7 @@ export default function Genie() {
       } else if (Array.isArray(rawResponse)) {
         assistantText = rawResponse
           .map((block) =>
-            typeof block === "string"
-              ? block
-              : block?.text || ""
+            typeof block === "string" ? block : block?.text || ""
           )
           .filter(Boolean)
           .join("\n");
@@ -88,7 +107,6 @@ export default function Genie() {
       }
 
       if (!assistantText.trim()) {
-        console.error("Empty or unsupported agent response:", response.data);
         assistantText =
           "I received an empty response. Please try again.";
       }
@@ -101,7 +119,7 @@ export default function Genie() {
         },
       ]);
     } catch (err) {
-      console.error("GENIE ERROR:", err);
+      if (!err.isConfigError) console.error("GENIE ERROR:", err);
 
       const errorMessage =
         err.response?.data?.detail ||
@@ -139,22 +157,30 @@ export default function Genie() {
   ];
 
   return (
-    <div className="min-h-screen bg-orange-50 px-4 py-8">
-      <div className="mx-auto flex h-[85vh] max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-lg">
-
-        {/* Header */}
-        <div className="flex items-center justify-between bg-orange-500 p-5 text-white">
-          <div className="flex items-center gap-3">
-            <div className="rounded-xl bg-white/20 p-2">
-              <Sparkles size={26} />
-            </div>
+    <main className="bg-grid-subtle relative min-h-[calc(100vh-4rem)] overflow-hidden bg-[#F8F4FF] px-4 py-8 sm:px-8 sm:py-10">
+      <div className="animate-fade-in relative mx-auto flex h-[calc(100vh-9rem)] min-h-[560px] max-w-4xl flex-col border border-purple-950/20 bg-white">
+        {/* Sharp Onyx-Plum Header */}
+        <div className="flex shrink-0 items-center justify-between bg-[#0A0512] px-6 py-5 text-white">
+          <div className="flex items-center gap-3.5">
+            <motion.div
+              whileHover={{ rotate: 18, scale: 1.15 }}
+              transition={PLAYFUL_SPRING}
+              className="brand-gradient flex h-10 w-10 items-center justify-center text-white"
+            >
+              <motion.span
+                animate={{ rotate: [0, 12, -8, 0] }}
+                transition={{ duration: 3.5, repeat: Infinity, ease: "easeInOut" }}
+              >
+                <Sparkles size={18} />
+              </motion.span>
+            </motion.div>
 
             <div>
-              <h1 className="text-xl font-bold">
-                Twiggy Genie
+              <h1 className="font-display text-2xl font-bold uppercase tracking-wide text-white">
+                <SplitCharHeading text="Twiggy Genie" hoverColor="#f472b6" stagger={0.03} />
               </h1>
-              <p className="text-sm text-orange-100">
-                Your personal AI food assistant
+              <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-purple-200/65">
+                <TextScramble text="Personal AI Food Assistant" />
               </p>
             </div>
           </div>
@@ -163,65 +189,108 @@ export default function Genie() {
             onClick={resetChat}
             disabled={loading}
             title="New conversation"
-            className="rounded-lg p-2 transition hover:bg-white/20 disabled:opacity-40"
+            className="inline-flex h-9 items-center gap-2 border border-purple-300/25 px-3.5 font-mono text-[11px] uppercase tracking-[0.12em] text-purple-100 transition-colors hover:border-pink-400 hover:text-white disabled:opacity-40"
           >
-            <RotateCcw size={19} />
+            <RotateCcw size={13} />
+            <span className="hidden sm:inline">New chat</span>
           </button>
         </div>
 
-        {/* Chat messages */}
-        <div className="flex-1 space-y-5 overflow-y-auto bg-gray-50 p-5">
-
-          {messages.map((msg, index) => (
-            <div
-              key={index}
-              className={`flex gap-3 ${
-                msg.role === "user"
-                  ? "justify-end"
-                  : "justify-start"
-              }`}
-            >
-              {msg.role === "assistant" && (
-                <div className="h-fit rounded-full bg-orange-100 p-2 text-orange-600">
-                  <Bot size={20} />
-                </div>
-              )}
-
-              <div
-                className={`max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-4 py-3 ${
-                  msg.role === "user"
-                    ? "bg-orange-500 text-white"
-                    : "border border-gray-100 bg-white text-gray-800 shadow-sm"
+        {/* Chat stream */}
+        <div
+          data-lenis-prevent
+          className="flex-1 space-y-5 overflow-y-auto bg-[#F8F4FF] p-5 sm:p-7"
+        >
+          <AnimatePresence initial={false}>
+            {messages.map((msg, index) => (
+              <motion.div
+                key={index}
+                initial={{
+                  opacity: 0,
+                  y: 18,
+                  scale: 0.92,
+                  x: msg.role === "user" ? 18 : -18,
+                }}
+                animate={{ opacity: 1, y: 0, scale: 1, x: 0 }}
+                transition={PLAYFUL_SPRING}
+                className={`flex gap-3.5 ${
+                  msg.role === "user" ? "justify-end" : "justify-start"
                 }`}
               >
-                {msg.content}
-              </div>
+                {msg.role === "assistant" && (
+                  <motion.div
+                    whileHover={{ rotate: -10, scale: 1.12 }}
+                    transition={BOUNCY_SPRING}
+                    className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center bg-[#0A0512] text-pink-400"
+                  >
+                    <Bot size={15} />
+                  </motion.div>
+                )}
 
-              {msg.role === "user" && (
-                <div className="h-fit rounded-full bg-gray-200 p-2 text-gray-600">
-                  <User size={20} />
-                </div>
-              )}
-            </div>
-          ))}
+                <motion.div
+                  whileHover={{ y: -2 }}
+                  transition={BOUNCY_SPRING}
+                  className={`max-w-[85%] whitespace-pre-wrap break-words px-5 py-3.5 text-sm leading-6 ${
+                    msg.role === "user"
+                      ? "brand-gradient text-white shadow-[0_10px_24px_-12px_rgba(147,51,234,0.5)]"
+                      : "border border-purple-950/15 bg-white text-[#120722]"
+                  }`}
+                >
+                  {index === 0 && msg.role === "assistant" ? (
+                    <KineticTypewriter
+                      text={msg.content}
+                      speed={18}
+                      startDelay={180}
+                      cursorClassName="bg-violet-600"
+                      hideCursorWhenDone
+                    />
+                  ) : (
+                    msg.content
+                  )}
+                </motion.div>
 
-          {/* Loading */}
+                {msg.role === "user" && (
+                  <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center border border-purple-950/20 bg-white text-[#120722]">
+                    <User size={15} />
+                  </div>
+                )}
+              </motion.div>
+            ))}
+          </AnimatePresence>
+
           {loading && (
-            <div className="flex items-center gap-3">
-              <div className="rounded-full bg-orange-100 p-2 text-orange-600">
-                <Bot size={20} />
+            <motion.div
+              initial={{ opacity: 0, y: 12, scale: 0.9 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={PLAYFUL_SPRING}
+              className="flex items-center gap-3.5"
+            >
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center bg-[#0A0512] text-pink-400">
+                <Bot size={15} />
               </div>
 
-              <div className="flex items-center gap-2 rounded-2xl bg-white px-4 py-3 shadow-sm">
-                <Loader2
-                  size={17}
-                  className="animate-spin text-orange-500"
-                />
-                <span className="text-sm text-gray-500">
-                  Genie is thinking...
+              <div className="inline-flex items-center gap-2.5 border border-purple-950/15 bg-white px-4 py-3">
+                <Loader2 size={14} className="animate-spin text-pink-500" />
+                <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-purple-900/60">
+                  Genie is thinking
+                </span>
+                <span className="flex items-center gap-1" aria-hidden="true">
+                  {[0, 1, 2].map((dot) => (
+                    <motion.span
+                      key={dot}
+                      animate={{ y: [0, -5, 0] }}
+                      transition={{
+                        duration: 0.65,
+                        repeat: Infinity,
+                        delay: dot * 0.14,
+                        ease: "easeInOut",
+                      }}
+                      className="h-1.5 w-1.5 rounded-full bg-gradient-to-tr from-violet-600 to-pink-500"
+                    />
+                  ))}
                 </span>
               </div>
-            </div>
+            </motion.div>
           )}
 
           <div ref={chatEndRef} />
@@ -229,54 +298,66 @@ export default function Genie() {
 
         {/* Suggestions */}
         {messages.length === 1 && (
-          <div className="border-t bg-white px-5 py-4">
-            <p className="mb-3 text-sm font-medium text-gray-500">
-              Try asking Genie:
+          <div className="border-t border-purple-950/12 bg-white px-6 py-5">
+            <p className="mb-3 font-mono text-[10px] uppercase tracking-[0.18em] text-purple-900/55">
+              Try asking Genie
             </p>
 
-            <div className="flex flex-wrap gap-2">
+            <div className="grid grid-cols-1 border-l border-t border-purple-950/12 sm:grid-cols-2">
               {suggestions.map((suggestion, index) => (
-                <button
+                <motion.button
                   key={index}
+                  type="button"
                   onClick={() => setMessage(suggestion)}
-                  className="rounded-full border border-orange-200 px-3 py-2 text-sm text-orange-700 transition hover:bg-orange-50"
+                  whileHover={{ scale: 1.02, x: 3 }}
+                  whileTap={{ scale: 0.96 }}
+                  transition={PLAYFUL_SPRING}
+                  className="group flex items-center justify-between gap-2 border-b border-r border-purple-950/12 bg-[#F8F4FF]/60 px-4 py-3 text-left text-xs font-medium text-[#120722] transition-colors hover:bg-[#F1E9FF]"
                 >
-                  {suggestion}
-                </button>
+                  <span className="truncate">{suggestion}</span>
+                  <ArrowUpRight
+                    size={13}
+                    className="shrink-0 text-purple-500 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-pink-600"
+                  />
+                </motion.button>
               ))}
             </div>
           </div>
         )}
 
-        {/* Error */}
         {error && (
-          <div className="border-t bg-red-50 px-5 py-2 text-sm text-red-600">
-            {error}
+          <div className="flex items-center gap-2 border-t border-pink-400 bg-pink-50 px-6 py-2.5 text-xs font-medium text-pink-900">
+            <AlertCircle size={14} className="shrink-0" />
+            <span>{error}</span>
           </div>
         )}
 
-        {/* Input */}
+        {/* Composer */}
         <form
           onSubmit={handleSend}
-          className="flex gap-3 border-t bg-white p-4"
+          className="flex shrink-0 items-center gap-3 border-t border-purple-950/15 bg-white p-4 sm:px-6"
         >
           <input
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             disabled={loading}
             placeholder="Tell Genie what you're craving..."
-            className="min-w-0 flex-1 rounded-xl border px-4 py-3 outline-none transition focus:border-orange-500 disabled:bg-gray-100"
+            className="h-11 min-w-0 flex-1 border border-purple-950/15 bg-[#F8F4FF]/60 px-4 text-sm text-[#120722] placeholder:text-purple-400 transition-colors focus:border-violet-600 focus:bg-white focus:outline-none disabled:bg-purple-50"
           />
 
-          <button
+          <motion.button
             type="submit"
+            whileHover={{ scale: 1.1, rotate: -6 }}
+            whileTap={{ scale: 0.88, rotate: 6 }}
+            transition={PLAYFUL_SPRING}
             disabled={!message.trim() || loading}
-            className="flex items-center justify-center rounded-xl bg-orange-500 px-5 text-white transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-50"
+            aria-label="Send message"
+            className="brand-gradient-hover flex h-11 w-12 shrink-0 items-center justify-center text-white disabled:cursor-not-allowed disabled:opacity-40"
           >
-            <Send size={19} />
-          </button>
+            <Send size={16} />
+          </motion.button>
         </form>
       </div>
-    </div>
+    </main>
   );
 }

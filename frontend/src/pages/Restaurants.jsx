@@ -1,11 +1,38 @@
-
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Search, MapPin, Star, Clock } from "lucide-react";
+import {
+  Search,
+  MapPin,
+  Star,
+  ArrowUpRight,
+  SlidersHorizontal,
+  AlertCircle,
+  RefreshCw,
+} from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
 import {
   getRestaurants,
   searchRestaurants,
-} from "../services/restaurantService"
+} from "../services/restaurantService";
+import { isBackendConfigured } from "../services/uiCompatibility";
+import {
+  TiltCard,
+  InteractiveGlowField,
+  PLAYFUL_SPRING,
+  BOUNCY_SPRING,
+} from "../components/ScrollEffects";
+import { SplitCharHeading, TextScramble } from "../components/TextAnimations";
+
+const getInitials = (name = "") =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0])
+    .join("")
+    .toUpperCase();
+
+const cuisines = ["Indian", "Chinese", "Italian", "Mexican", "South Indian"];
 
 export default function Restaurants() {
   const [restaurants, setRestaurants] = useState([]);
@@ -16,8 +43,16 @@ export default function Restaurants() {
   const [onlyOpen, setOnlyOpen] = useState(false);
   const [search, setSearch] = useState("");
 
-  // Fetch restaurants from the actual backend
   const fetchRestaurants = async () => {
+    if (!isBackendConfigured) {
+      setRestaurants([]);
+      setError(
+        "Backend API is not configured yet. Connect VITE_BACKEND_API_URL to load live restaurants."
+      );
+      setLoading(false);
+      return;
+    }
+
     try {
       setLoading(true);
       setError("");
@@ -30,12 +65,12 @@ export default function Restaurants() {
             })
           : await getRestaurants();
 
-      setRestaurants(data);
+      setRestaurants(Array.isArray(data) ? data : []);
     } catch (err) {
-      console.error(err);
+      if (!err.isConfigError) console.error(err);
       setError(
         err.response?.data?.detail ||
-        "Could not load restaurants. Check whether the backend is running."
+          "Could not load restaurants. Check whether the backend is running."
       );
     } finally {
       setLoading(false);
@@ -46,147 +81,242 @@ export default function Restaurants() {
     fetchRestaurants();
   }, [cuisine, onlyOpen]);
 
-  // Local name search
   const filteredRestaurants = restaurants.filter((restaurant) =>
     restaurant.name.toLowerCase().includes(search.toLowerCase())
   );
 
   return (
-    <main className="max-w-7xl mx-auto px-8 py-12">
-
-      <div className="mb-10">
-        <p className="text-orange-500 font-semibold mb-2">
-          DISCOVER FOOD
-        </p>
-
-        <h1 className="text-4xl font-bold text-gray-900">
-          Restaurants near you
-        </h1>
-
-        <p className="text-gray-500 mt-2">
-          Explore restaurants and find your next favourite meal.
-        </p>
-      </div>
-
-      {/* Search and filters */}
-      <div className="flex flex-col md:flex-row gap-4 mb-10">
-
-        <div className="flex items-center border rounded-xl px-4 flex-1">
-          <Search className="text-gray-400" size={20} />
-
-          <input
-            type="text"
-            placeholder="Search restaurants..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full p-4 outline-none"
-          />
-        </div>
-
-        <select
-          value={cuisine}
-          onChange={(e) => setCuisine(e.target.value)}
-          className="border rounded-xl px-4 py-3"
-        >
-          <option value="">All cuisines</option>
-          <option value="Indian">Indian</option>
-          <option value="Chinese">Chinese</option>
-          <option value="Italian">Italian</option>
-          <option value="Mexican">Mexican</option>
-          <option value="South Indian">South Indian</option>
-        </select>
-
-        <label className="flex items-center gap-2 border rounded-xl px-4 py-3">
-          <input
-            type="checkbox"
-            checked={onlyOpen}
-            onChange={(e) => setOnlyOpen(e.target.checked)}
-          />
-          Open now
-        </label>
-
-      </div>
-
-      {/* Restaurant results */}
-      {loading ? (
-        <p className="text-gray-500">Loading restaurants...</p>
-      ) : error ? (
-        <div className="text-red-500">
-          {error}
-          <button
-            onClick={fetchRestaurants}
-            className="ml-3 underline"
-          >
-            Retry
-          </button>
-        </div>
-      ) : filteredRestaurants.length === 0 ? (
-        <p className="text-gray-500">
-          No restaurants found.
-        </p>
-      ) : (
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7">
-
-          {filteredRestaurants.map((restaurant) => (
-
-            <Link
-              to={`/restaurants/${restaurant.id}`}
-              key={restaurant.id}
-              className="border rounded-2xl p-6 hover:shadow-lg transition"
-            >
-
-              <div className="flex justify-between items-start mb-5">
-
-                <div className="bg-orange-100 text-orange-600 p-4 rounded-xl">
-                  <MapPin size={25} />
-                </div>
-
-                <span
-                  className={`text-xs font-semibold px-3 py-2 rounded-full ${
-                    restaurant.is_open
-                      ? "bg-green-100 text-green-700"
-                      : "bg-red-100 text-red-700"
-                  }`}
-                >
-                  {restaurant.is_open ? "Open" : "Closed"}
-                </span>
-
-              </div>
-
-              <h2 className="text-xl font-bold mb-2">
-                {restaurant.name}
-              </h2>
-
-              <p className="text-gray-500 text-sm mb-4">
-                {restaurant.cuisine}
+    <main className="min-h-[calc(100vh-4rem)] bg-[#F8F4FF]">
+      {/* Dark Onyx-Plum Editorial Header */}
+      <section className="bg-grid-dark relative overflow-hidden bg-[#0A0512] text-white">
+        <InteractiveGlowField />
+        <div className="relative mx-auto max-w-[1440px] px-4 py-14 sm:px-8 sm:py-20 lg:px-10">
+          <div className="animate-fade-in flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
+            <div>
+              <p className="mb-3 font-mono text-[11px] uppercase tracking-[0.2em] text-pink-300">
+                <TextScramble text="Discover Food" />
               </p>
-
-              <div className="flex items-center gap-2 text-sm text-gray-500 mb-2">
-                <MapPin size={15} />
-                {restaurant.address}
-              </div>
-
-              <div className="flex items-center justify-between mt-5">
-
-                <span className="flex items-center gap-1 text-sm font-medium">
-                  <Star size={16} className="text-yellow-500" />
-                  {restaurant.rating ?? "N/A"}
-                </span>
-
-                <span className="text-orange-500 font-semibold text-sm">
-                  View Menu →
-                </span>
-
-              </div>
-
-            </Link>
-
-          ))}
-
+              <h1 className="font-display text-5xl font-bold uppercase leading-[0.94] tracking-tight text-white sm:text-7xl">
+                <SplitCharHeading
+                  text="Restaurants"
+                  hoverColor="#f472b6"
+                  stagger={0.028}
+                />{" "}
+                <SplitCharHeading
+                  text="near you"
+                  delay={0.28}
+                  stagger={0.028}
+                  charClassName="brand-gradient-text-light"
+                />
+              </h1>
+            </div>
+            {!loading && !error && (
+              <p className="font-mono text-xs uppercase tracking-[0.16em] tabular-nums text-purple-200/70">
+                {String(filteredRestaurants.length).padStart(2, "0")}{" "}
+                {filteredRestaurants.length === 1 ? "Kitchen" : "Kitchens"}
+              </p>
+            )}
+          </div>
         </div>
-      )}
+      </section>
 
+      {/* Hairline Search & Filter Bar */}
+      <div className="border-b border-purple-950/15 bg-white">
+        <div className="mx-auto flex max-w-[1440px] flex-col gap-3 px-4 py-4 sm:px-8 lg:flex-row lg:items-center lg:px-10">
+          <div className="relative flex-1">
+            <Search
+              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-purple-500"
+              size={16}
+            />
+            <input
+              type="text"
+              placeholder="Search restaurants by name..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="h-11 w-full border border-purple-950/15 bg-[#F8F4FF]/60 pl-10 pr-4 text-sm text-[#120722] placeholder:text-purple-900/40 transition-colors focus:border-violet-600 focus:bg-white focus:outline-none"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative flex items-center">
+              <SlidersHorizontal
+                size={14}
+                className="pointer-events-none absolute left-3.5 text-purple-500"
+              />
+              <select
+                value={cuisine}
+                onChange={(e) => setCuisine(e.target.value)}
+                aria-label="Filter by cuisine"
+                className="h-11 appearance-none border border-purple-950/15 bg-white pl-9 pr-9 text-xs font-semibold uppercase tracking-[0.08em] text-[#120722] transition-colors hover:border-violet-600 focus:border-violet-600 focus:outline-none"
+              >
+                <option value="">All cuisines</option>
+                {cuisines.map((item) => (
+                  <option key={item} value={item}>
+                    {item}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <motion.button
+              type="button"
+              onClick={() => setOnlyOpen((prev) => !prev)}
+              whileHover={{ scale: 1.05, y: -1 }}
+              whileTap={{ scale: 0.92 }}
+              transition={PLAYFUL_SPRING}
+              aria-pressed={onlyOpen}
+              className={`inline-flex h-11 items-center gap-2 border px-5 text-xs font-semibold uppercase tracking-[0.1em] transition-colors whitespace-nowrap shrink-0 ${
+                onlyOpen
+                  ? "brand-gradient border-transparent text-white shadow-[0_8px_22px_-8px_rgba(236,72,153,0.5)]"
+                  : "border-purple-950/15 bg-white text-[#120722] hover:border-violet-600"
+              }`}
+            >
+              Open now
+            </motion.button>
+          </div>
+        </div>
+      </div>
+
+      {/* Modular Hairline Restaurant Grid */}
+      <div className="mx-auto max-w-[1440px] px-4 py-12 sm:px-8 sm:py-16 lg:px-10">
+        {loading ? (
+          <div className="grid grid-cols-1 border-l border-t border-purple-950/12 sm:grid-cols-2 lg:grid-cols-3">
+            {Array.from({ length: 6 }).map((_, idx) => (
+              <div
+                key={idx}
+                className="border-b border-r border-purple-950/12 bg-white p-8"
+              >
+                <div className="mb-6 flex justify-between">
+                  <div className="skeleton h-10 w-10" />
+                  <div className="skeleton h-4 w-14" />
+                </div>
+                <div className="skeleton h-7 w-2/3" />
+                <div className="skeleton mt-3 h-4 w-1/3" />
+                <div className="skeleton mt-6 h-4 w-full" />
+              </div>
+            ))}
+          </div>
+        ) : error ? (
+          <div className="border border-pink-400 bg-white p-10 text-center">
+            <AlertCircle size={24} className="mx-auto mb-3 text-pink-600" />
+            <p className="text-sm font-medium text-[#120722]">{error}</p>
+            <button
+              onClick={fetchRestaurants}
+              className="mt-5 inline-flex h-10 items-center gap-2 border border-purple-950/20 px-5 text-xs font-semibold uppercase tracking-[0.1em] text-[#120722] transition-colors hover:border-violet-600"
+            >
+              <RefreshCw size={14} />
+              Retry
+            </button>
+          </div>
+        ) : filteredRestaurants.length === 0 ? (
+          <div className="border border-dashed border-purple-950/25 bg-white px-6 py-20 text-center">
+            <Search size={28} className="mx-auto mb-3 text-purple-400" />
+            <h2 className="font-display text-2xl font-bold uppercase text-[#120722]">
+              No restaurants found
+            </h2>
+            <p className="mt-2 text-sm text-purple-950/60">
+              Try clearing your filters or searching another name.
+            </p>
+            {(search || cuisine || onlyOpen) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch("");
+                  setCuisine("");
+                  setOnlyOpen(false);
+                }}
+                className="brand-gradient-hover mt-6 inline-flex h-10 items-center px-6 text-xs font-semibold uppercase tracking-[0.1em] text-white"
+              >
+                Reset filters
+              </button>
+            )}
+          </div>
+        ) : (
+          <motion.div
+            layout
+            className="grid grid-cols-1 gap-px border border-purple-950/15 bg-purple-950/15 sm:grid-cols-2 lg:grid-cols-3"
+          >
+            <AnimatePresence mode="popLayout">
+              {filteredRestaurants.map((restaurant, idx) => (
+                <motion.div
+                  key={restaurant.id}
+                  layout
+                  initial={{ opacity: 0, scale: 0.92, y: 24 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.9 }}
+                  transition={{ ...PLAYFUL_SPRING, delay: (idx % 6) * 0.04 }}
+                  className="h-full"
+                >
+                  <TiltCard
+                    maxTilt={6}
+                    glowColor="rgba(168, 85, 247, 0.2)"
+                    className="h-full bg-[#F8F4FF] transition-colors duration-200 hover:z-20 hover:bg-white"
+                  >
+                    <Link
+                      to={`/restaurants/${restaurant.id}`}
+                      className="group flex h-full flex-col p-8"
+                    >
+                      <div className="mb-8 flex items-start justify-between gap-3">
+                        <motion.div
+                          whileHover={{ rotate: -8, scale: 1.15 }}
+                          transition={BOUNCY_SPRING}
+                          className="font-display flex h-12 w-12 shrink-0 items-center justify-center border border-purple-950/20 bg-white text-lg font-bold uppercase text-[#120722] transition-colors duration-200 group-hover:border-transparent group-hover:bg-[#0A0512] group-hover:text-pink-400"
+                        >
+                          {getInitials(restaurant.name)}
+                        </motion.div>
+
+                        <span
+                          className={`font-mono text-[11px] uppercase tracking-[0.14em] ${
+                            restaurant.is_open
+                              ? "text-emerald-700"
+                              : "text-purple-900/40"
+                          }`}
+                        >
+                          {restaurant.is_open ? "Open" : "Closed"}
+                        </span>
+                      </div>
+
+                      <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-violet-700">
+                        {restaurant.cuisine}
+                        <span className="mx-2 text-purple-950/25">·</span>
+                        <span className="inline-flex items-center gap-1 tabular-nums text-[#120722]">
+                          <Star
+                            size={11}
+                            className="fill-pink-500 text-pink-500"
+                          />
+                          {restaurant.rating ?? "N/A"}
+                        </span>
+                      </p>
+
+                      <h2 className="font-display mt-2 text-3xl font-bold uppercase leading-[0.98] text-[#120722] transition-colors group-hover:text-violet-700">
+                        {restaurant.name}
+                      </h2>
+
+                      <div className="mt-4 flex flex-1 items-start gap-2 text-sm text-purple-950/60">
+                        <MapPin
+                          size={14}
+                          className="mt-0.5 shrink-0 text-purple-500"
+                        />
+                        <span className="line-clamp-2">{restaurant.address}</span>
+                      </div>
+
+                      <div className="mt-8 flex items-center justify-between border-t border-purple-950/12 pt-5 text-xs font-semibold uppercase tracking-[0.12em]">
+                        <span className="link-underline text-[#120722] group-hover:text-violet-700">
+                          View Menu
+                        </span>
+                        <ArrowUpRight
+                          size={16}
+                          className="text-purple-950/45 transition-transform duration-200 group-hover:translate-x-1 group-hover:-translate-y-1 group-hover:text-pink-600"
+                        />
+                      </div>
+                    </Link>
+                  </TiltCard>
+                </motion.div>
+              ))}
+            </AnimatePresence>
+          </motion.div>
+        )}
+      </div>
     </main>
   );
 }

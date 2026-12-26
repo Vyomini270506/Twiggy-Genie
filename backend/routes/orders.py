@@ -5,7 +5,9 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
 from sqlalchemy.orm import Session
-
+from models.group_order import GroupOrder
+from models.group_member import GroupMember
+from models.group_cart_item import GroupCartItem
 from models.users import User
 from models.user_profiles import UserProfile
 from models.restaurants import Restaurant
@@ -26,18 +28,44 @@ router = APIRouter()
 
 
 @router.get("/")
+
+@router.get("/")
 def get_order_history(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    orders = (
-        db.query(Order)
-        .filter(Order.user_id == user.id)
-        .order_by(Order.created_at.desc())
-        .all()
-    )
-
     result = []
+
+    # Find all completed group orders this user participated in
+    group_ids = [
+        row[0] for row in db.query(GroupMember.group_order_id)
+        .filter(GroupMember.user_id == user.id)
+        .all()
+    ]
+
+    groups = []
+    if group_ids:
+        groups = db.query(GroupOrder).filter(
+            GroupOrder.id.in_(group_ids),
+            GroupOrder.status == "COMPLETED"
+        ).all()
+
+    # Exclude group orders from individual history to avoid duplicates
+    group_order_ids = [
+        group.final_order_id
+        for group in groups
+        if group.final_order_id is not None
+    ]
+
+    orders_query = db.query(Order).filter(Order.user_id == user.id)
+
+    if group_order_ids:
+        orders_query = orders_query.filter(
+            ~Order.id.in_(group_order_ids)
+        )
+
+    # Normal individual orders
+    orders = orders_query.all()
 
     for order in orders:
         items = db.query(OrderItem).filter(
@@ -50,6 +78,7 @@ def get_order_history(
             "total": order.total_amount,
             "delivery_address": order.delivery_address,
             "created_at": order.created_at,
+            "is_group_order": False,
             "items": [
                 {
                     "dish_name": item.dish_name,
@@ -60,7 +89,64 @@ def get_order_history(
             ]
         })
 
+    # Group orders: visible to every participant
+    for group in groups:
+        order = db.query(Order).filter(
+            Order.id == group.final_order_id
+        ).first()
+
+        if not order:
+            continue
+
+        items = db.query(GroupCartItem, User).join(
+            User, GroupCartItem.user_id == User.id
+        ).filter(
+            GroupCartItem.group_order_id == group.id
+        ).all()
+
+        all_items = []
+        my_items = []
+        my_contribution = 0
+
+        for item, contributor in items:
+            item_total = item.quantity * item.unit_price
+
+            entry = {
+                "dish_name": item.dish_name,
+                "quantity": item.quantity,
+                "unit_price": item.unit_price,
+                "total_price": item_total,
+                "added_by": contributor.name,
+                "added_by_user_id": item.user_id
+            }
+
+            all_items.append(entry)
+
+            if item.user_id == user.id:
+                my_items.append(entry)
+                my_contribution += item_total
+
+        result.append({
+            "order_id": order.id,
+            "group_id": group.id,
+            "status": order.status,
+            "total": order.total_amount,
+            "delivery_address": order.delivery_address,
+            "created_at": order.created_at,
+            "is_group_order": True,
+            "paid_by_user_id": group.host_user_id,
+            "my_contribution": my_contribution,
+            "my_items": my_items,
+            "items": all_items
+        })
+
+    result.sort(
+        key=lambda x: x["created_at"].timestamp(),
+        reverse=True
+    )
+
     return result
+
 
 # --------------------------------------------------
 # 1. PREVIEW ORDER
@@ -432,3 +518,5 @@ def cancel_order(
         "order_id": order.id,
         "status": order.status
     }
+
+

@@ -2,7 +2,8 @@
 import json
 import uuid
 from datetime import datetime, timedelta, timezone
-
+import os
+import razorpay
 from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
 from sqlalchemy.orm import Session
 from models.group_order import GroupOrder
@@ -26,8 +27,13 @@ from services.order_simulator import simulate_order_status
 
 router = APIRouter()
 
+razorpay_client = razorpay.Client(
+    auth=(
+        os.getenv("RAZORPAY_KEY_ID"),
+        os.getenv("RAZORPAY_KEY_SECRET")
+    )
+)
 
-@router.get("/")
 
 @router.get("/")
 def get_order_history(
@@ -311,7 +317,6 @@ def place_order(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    # Find an unused confirmation belonging to this user
     confirmation = db.query(OrderConfirmation).filter(
         OrderConfirmation.confirmation_id == data.get("confirmation_id"),
         OrderConfirmation.user_id == user.id,
@@ -319,19 +324,11 @@ def place_order(
     ).with_for_update().first()
 
     if not confirmation:
-        raise HTTPException(
-            status_code=400,
-            detail="Invalid or already used confirmation ID"
-        )
+        raise HTTPException(status_code=400, detail="Invalid or already used confirmation ID")
 
-    # Check whether confirmation has expired
     if confirmation.expires_at <= datetime.now(timezone.utc):
-        raise HTTPException(
-            status_code=400,
-            detail="Confirmation ID has expired"
-        )
+        raise HTTPException(status_code=400, detail="Confirmation ID has expired")
 
-    # Check whether the original cart is still active
     cart = db.query(Cart).filter(
         Cart.id == confirmation.cart_id,
         Cart.user_id == user.id,
@@ -339,12 +336,8 @@ def place_order(
     ).first()
 
     if not cart:
-        raise HTTPException(
-            status_code=400,
-            detail="Cart is no longer active"
-        )
+        raise HTTPException(status_code=400, detail="Cart is no longer active")
 
-    # Get user profile
     profile = db.query(UserProfile).filter(
         UserProfile.user_id == user.id
     ).first()
@@ -352,62 +345,80 @@ def place_order(
     if not profile:
         raise HTTPException(status_code=404, detail="User profile not found")
 
-    # Additional confirmation for budget/₹2000 threshold
+    total = confirmation.total_amount
+    payment_method = data.get("payment_method")
+
+    if payment_method not in ["COD", "RAZORPAY"]:
+        raise HTTPException(status_code=400, detail="Invalid payment method")
+
+    # COD is allowed only below ₹2000
+    if payment_method == "COD":
+        if total >= 2000:
+            raise HTTPException(
+                status_code=400,
+                detail="COD is available only for orders below ₹2000"
+            )
+
+        confirmation.payment_method = "COD"
+        confirmation.payment_status = "COD_PENDING"
+
+    # Razorpay requires successful payment verification
+    elif payment_method == "RAZORPAY":
+        if confirmation.payment_status != "PAID":
+            raise HTTPException(
+                status_code=400,
+                detail="Please complete and verify your Razorpay payment first"
+            )
+
+        confirmation.payment_method = "RAZORPAY"
+
+    # Preserve existing additional confirmation requirement
     requires_confirmation = (
-        confirmation.total_amount > profile.budget
-        or confirmation.total_amount > 2000
+        total > profile.budget or total > 2000
     )
 
-    # Only an explicit True allows the order to proceed
     if requires_confirmation and data.get("additional_confirmation") is not True:
         raise HTTPException(
             status_code=400,
-            detail=(
-                "Order exceeds the saved budget or ₹2000 threshold. "
-                "Explicit confirmation is required."
-            )
+            detail="Additional confirmation is required"
         )
 
-    # Create the order
     order = Order(
         user_id=user.id,
         status="PLACED",
-        total_amount=confirmation.total_amount,
-        delivery_address=profile.address
+        total_amount=total,
+        delivery_address=profile.address,
+        payment_method=payment_method,
+        payment_status=confirmation.payment_status,
+        razorpay_order_id=confirmation.razorpay_order_id,
+        razorpay_payment_id=confirmation.razorpay_payment_id
     )
 
     db.add(order)
     db.flush()
 
-    # Retrieve the saved cart snapshot
     snapshot = json.loads(confirmation.cart_snapshot)
 
-    # Create individual order items
     for item in snapshot:
-        order_item = OrderItem(
+        db.add(OrderItem(
             order_id=order.id,
             dish_id=item["dish_id"],
             dish_name=item["dish_name"],
             quantity=item["quantity"],
             unit_price=item["unit_price"]
-        )
+        ))
 
-        db.add(order_item)
-
-    # Record the initial order status
     db.add(OrderStatusHistory(
         order_id=order.id,
         status="PLACED"
     ))
 
-    # Mark confirmation as used and cart as checked out
     confirmation.used = True
     cart.status = "CHECKED_OUT"
 
     db.commit()
     db.refresh(order)
 
-    # Start automatic order status updates in the background
     background_tasks.add_task(
         simulate_order_status,
         order.id
@@ -417,9 +428,10 @@ def place_order(
         "message": "Order placed successfully",
         "order_id": order.id,
         "status": order.status,
-        "total": order.total_amount
+        "total": order.total_amount,
+        "payment_method": order.payment_method,
+        "payment_status": order.payment_status
     }
-
 
 # --------------------------------------------------
 # 3. TRACK ORDER
@@ -519,4 +531,103 @@ def cancel_order(
         "status": order.status
     }
 
+@router.post("/verify-payment")
+def verify_payment(
+    data: dict,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    confirmation = db.query(OrderConfirmation).filter(
+        OrderConfirmation.confirmation_id == data.get("confirmation_id"),
+        OrderConfirmation.user_id == current_user.id,
+        OrderConfirmation.used == False
+    ).first()
 
+    if not confirmation or not confirmation.razorpay_order_id:
+        raise HTTPException(status_code=404, detail="Payment order not found")
+
+    if confirmation.expires_at <= datetime.now(timezone.utc):
+        raise HTTPException(status_code=400, detail="Confirmation expired")
+
+    if confirmation.payment_status == "PAID":
+        raise HTTPException(status_code=400, detail="Payment already verified")
+
+    if data.get("razorpay_order_id") != confirmation.razorpay_order_id:
+        raise HTTPException(status_code=400, detail="Invalid payment order")
+
+    try:
+        razorpay_client.utility.verify_payment_signature({
+            "razorpay_order_id": data.get("razorpay_order_id"),
+            "razorpay_payment_id": data.get("razorpay_payment_id"),
+            "razorpay_signature": data.get("razorpay_signature")
+        })
+
+        confirmation.payment_status = "PAID"
+        confirmation.razorpay_payment_id = data.get("razorpay_payment_id")
+        db.commit()
+
+        return {"message": "Payment verified successfully"}
+
+    except razorpay.errors.SignatureVerificationError:
+        raise HTTPException(status_code=400, detail="Payment verification failed")
+
+@router.post("/create-payment")
+def create_payment(
+    data: dict,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    confirmation_id = data.get("confirmation_id")
+
+    confirmation = db.query(OrderConfirmation).filter(
+        OrderConfirmation.confirmation_id == confirmation_id,
+        OrderConfirmation.user_id == current_user.id,
+        OrderConfirmation.used == False
+    ).first()
+
+    if not confirmation:
+        raise HTTPException(status_code=404, detail="Invalid confirmation")
+
+    if confirmation.expires_at <= datetime.now(timezone.utc):
+        raise HTTPException(status_code=400, detail="Confirmation expired")
+
+    if confirmation.payment_method == "COD":
+        raise HTTPException(status_code=400, detail="COD already selected")
+
+    # Reuse an existing Razorpay order if one was already created
+    if confirmation.razorpay_order_id:
+        return {
+            "razorpay_order_id": confirmation.razorpay_order_id,
+            "amount": int(round(confirmation.total_amount * 100)),
+            "currency": "INR",
+            "key_id": os.getenv("RAZORPAY_KEY_ID")
+        }
+
+    amount = int(round(confirmation.total_amount * 100))
+
+    try:
+        payment_order = razorpay_client.order.create({
+            "amount": amount,
+            "currency": "INR",
+            "receipt": confirmation.confirmation_id
+        })
+
+        confirmation.payment_method = "RAZORPAY"
+        confirmation.payment_status = "PENDING"
+        confirmation.razorpay_order_id = payment_order["id"]
+
+        db.commit()
+
+        return {
+            "razorpay_order_id": payment_order["id"],
+            "amount": amount,
+            "currency": "INR",
+            "key_id": os.getenv("RAZORPAY_KEY_ID")
+        }
+
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(
+            status_code=502,
+            detail="Unable to create Razorpay payment order"
+        )

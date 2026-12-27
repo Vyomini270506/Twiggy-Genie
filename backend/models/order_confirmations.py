@@ -17,3 +17,8 @@ class OrderConfirmation(Base):
     expires_at = Column(DateTime(timezone=True), nullable=False)
     used = Column(Boolean, default=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    payment_method = Column(String, nullable=True)
+    payment_status = Column(String, default="PENDING")
+    razorpay_order_id = Column(String, nullable=True)
+    razorpay_payment_id = Column(String, nullable=True)

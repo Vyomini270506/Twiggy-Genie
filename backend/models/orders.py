@@ -14,3 +14,8 @@ class Order(Base):
 
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
+
+    payment_method = Column(String, nullable=True)
+    payment_status = Column(String, default="PENDING")
+    razorpay_order_id = Column(String, nullable=True)
+    razorpay_payment_id = Column(String, nullable=True)

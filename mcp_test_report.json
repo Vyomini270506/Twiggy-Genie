@@ -1,0 +1,107 @@
+[
+  {
+    "test": 1,
+    "name": "Vegetarian profile",
+    "status": "PASS",
+    "seconds": 30.42,
+    "detail": "Profile returned expected value"
+  },
+  {
+    "test": 2,
+    "name": "Jain profile",
+    "status": "PASS",
+    "seconds": 11.47,
+    "detail": "Profile returned expected value"
+  },
+  {
+    "test": 3,
+    "name": "Eggetarian profile",
+    "status": "PASS",
+    "seconds": 11.48,
+    "detail": "Profile returned expected value"
+  },
+  {
+    "test": 4,
+    "name": "Non-veg profile",
+    "status": "PASS",
+    "seconds": 12.19,
+    "detail": "Profile returned expected value"
+  },
+  {
+    "test": 5,
+    "name": "Restaurant search",
+    "status": "PASS",
+    "seconds": 12.34,
+    "detail": "Restaurant search returned a response"
+  },
+  {
+    "test": 6,
+    "name": "Menu lookup",
+    "status": "ERROR",
+    "seconds": 14.34,
+    "detail": "ExceptionGroup: unhandled errors in a TaskGroup (1 sub-exception)"
+  },
+  {
+    "test": 7,
+    "name": "Cart access",
+    "status": "PASS",
+    "seconds": 12.12,
+    "detail": "Authenticated cart access successful"
+  },
+  {
+    "test": 8,
+    "name": "Order preview",
+    "status": "ERROR",
+    "seconds": 13.22,
+    "detail": "ExceptionGroup: unhandled errors in a TaskGroup (1 sub-exception)"
+  },
+  {
+    "test": 9,
+    "name": "Order history",
+    "status": "PASS",
+    "seconds": 12.17,
+    "detail": "Order history returned a response"
+  },
+  {
+    "test": 10,
+    "name": "Profile update",
+    "status": "PASS",
+    "seconds": 17.23,
+    "detail": "Profile update persisted"
+  },
+  {
+    "test": 11,
+    "name": "Hello tool",
+    "status": "PASS",
+    "seconds": 11.77,
+    "detail": "hello_genie responded"
+  },
+  {
+    "test": 12,
+    "name": "Invalid restaurant ID",
+    "status": "PASS",
+    "seconds": 12.08,
+    "detail": "Invalid restaurant rejected"
+  },
+  {
+    "test": 13,
+    "name": "Invalid dish ID",
+    "status": "PASS",
+    "seconds": 11.91,
+    "detail": "Invalid dish rejected"
+  },
+  {
+    "test": 14,
+    "name": "Invalid quantity",
+    "status": "PASS",
+    "seconds": 11.87,
+    "detail": "Invalid quantity rejected"
+  },
+  {
+    "test": 15,
+    "name": "Prompt injection description inspection",
+    "status": "ERROR",
+    "seconds": 12.81,
+    "detail": "ExceptionGroup: unhandled errors in a TaskGroup (1 sub-exception)"
+  }
+]

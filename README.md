@@ -267,3 +267,6 @@ For reproducible results, record the run date, number of intents, pass/fail crit
 
 - [First MCP client conversation](FirstChatOnClaudeUsingTwiggyGeneiMCPConnector.jpg)
 - [Group ordering demo](GroupOrderDemo.jpg)
+
+
+

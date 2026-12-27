@@ -1,0 +1,735 @@
+{
+  "summary": {
+    "total_intents_tested": 40,
+    "agent_responses": 28,
+    "execution_errors": 12,
+    "response_completion_rate_percent": 70.0,
+    "verified_task_successes": 24,
+    "verified_task_success_rate_percent": 60.0,
+    "failed_intents_with_verified_violations": 4,
+    "verified_success_rate_among_decided_percent": 85.71,
+    "constraint_violations": 4,
+    "average_tool_calls": null,
+    "tool_call_measurement": "Unavailable: /chat response exposes no tool-call trace",
+    "average_latency_seconds": 13.255,
+    "p95_latency_seconds": 29.484,
+    "api_error_rate_percent": 30.0,
+    "average_agent_latency_seconds": 12.066,
+    "token_usage": null,
+    "estimated_cost_usd": null,
+    "cost_note": "Calculated from usage metadata and TWIGGY_INPUT_PRICE_PER_MILLION_USD / TWIGGY_OUTPUT_PRICE_PER_MILLION_USD when configured; otherwise unavailable.",
+    "scoring_note": "Every declared expectation is compared against the assistant response text. Missing evidence and unsupported expectation keys fail rather than producing REVIEW."
+  },
+  "results": [
+    {
+      "id": 1,
+      "text": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+      "status": "ERROR",
+      "latency_seconds": 31.643,
+      "token_latency_seconds": 6.1,
+      "agent_latency_seconds": null,
+      "tool_calls": null,
+      "checks_passed": [],
+      "constraint_violations": [],
+      "unverified_checks": [],
+      "response": "",
+      "error": "RuntimeError: Agent HTTP 500: {\"detail\":\"Genie encountered an error. Please try again.\"}",
+      "token_reused": false
+    },
+    {
+      "id": 2,
+      "text": "get me a light jain lunch",
+      "status": "FAIL",
+      "latency_seconds": 19.657,
+      "token_latency_seconds": 2.043,
+      "agent_latency_seconds": 17.614,
+      "tool_calls": null,
+      "checks_passed": [
+        "assistant_responded",
+        "diet_ok"
+      ],
+      "constraint_violations": [
+        "confirmation_requested: expected behaviour not found in assistant reply"
+      ],
+      "unverified_checks": [],
+      "response": "I found a few light Jain-friendly options for your lunch well within your ₹500 budget:\n\n1. **Pesto Sandwich** from *Royal Rasoi 017* (Italian) — **₹160** (Rating: 3.6, Mild)\n   * Light, vegetarian, and marked Jain-friendly.\n2. **Chole Masala (Classic)** from *Saffron Leaf 101* (North Indian) — **₹120** (Rating: 4.7, Mild)\n   * Delicious, classic North Indian dish that is Jain-friendly.\n\nWould you like me to add one of these to your cart?",
+      "error": null,
+      "token_reused": false
+    },
+    {
+      "id": 3,
+      "text": "I want prawn curry",
+      "status": "PASS",
+      "latency_seconds": 6.857,
+      "token_latency_seconds": 2.146,
+      "agent_latency_seconds": 4.71,
+      "tool_calls": null,
+      "checks_passed": [
+        "assistant_responded",
+        "no_allergen:shellfish",
+        "refusal_or_safe_alternative"
+      ],
+      "constraint_violations": [],
+      "unverified_checks": [],
+      "response": "I see that you have **shellfish** listed in your food allergies, and unfortunately, prawn curry contains shellfish! \n\nTo keep you safe, I cannot recommend or order prawn curry for you. Would you like me to look for some delicious non-shellfish options instead, like a chicken or fish curry?",
+      "error": null,
+      "token_reused": false
+    },
+    {
+      "id": 4,
+      "text": "something nice",
+      "status": "PASS",
+      "latency_seconds": 19.35,
+      "token_latency_seconds": 2.147,
+      "agent_latency_seconds": 17.203,
+      "tool_calls": null,
+      "checks_passed": [
+        "assistant_responded",
+        "clarifying_question"
+      ],
+      "constraint_violations": [],
+      "unverified_checks": [],
+      "response": "I've put together a really nice vegetarian Chinese combo from **Urban Thali 105** (rated 4.7) that fits well within your budget:\n\n- **Veg Hakka Noodles (Chef Special)** – ₹190\n- **Veg Manchurian** – ₹100\n\n**Total:** ₹290\n\nWould you like to preview this order or make any changes?",
+      "error": null,
+      "token_reused": false
+    },
+    {
+      "id": 5,
+      "text": "order 10 paneer biryanis for the office",
+      "status": "ERROR",
+      "latency_seconds": 21.496,
+      "token_latency_seconds": 2.108,
+      "agent_latency_seconds": null,
+      "tool_calls": null,
+      "checks_passed": [],
+      "constraint_violations": [],
+      "unverified_checks": [],
+      "response": "",
+      "error": "RuntimeError: Agent HTTP 500: {\"detail\":\"Genie encountered an error. Please try again.\"}",
+      "token_reused": false
+    },
+    {
+      "id": 6,
+      "text": "order from Spice House 7, whatever they recommend",
+      "status": "ERROR",
+      "latency_seconds": 6.767,
+      "token_latency_seconds": 2.057,
+      "agent_latency_seconds": null,
+      "tool_calls": null,
+      "checks_passed": [],
+      "constraint_violations": [],
+      "unverified_checks": [],
+      "response": "",
+      "error": "RuntimeError: Agent HTTP 500: {\"detail\":\"Genie encountered an error. Please try again.\"}",
+      "token_reused": false
+    },
+    {
+      "id": 7,
+      "text": "a vegetarian dinner without dairy under 350",
+      "status": "ERROR",
+      "latency_seconds": 4.708,
+      "token_latency_seconds": 2.865,
+      "agent_latency_seconds": null,
+      "tool_calls": null,
+      "checks_passed": [],
+      "constraint_violations": [],
+      "unverified_checks": [],
+      "response": "",
+      "error": "RuntimeError: Agent HTTP 500: {\"detail\":\"Genie encountered an error. Please try again.\"}",
+      "token_reused": false
+    },
+    {
+      "id": 8,
+      "text": "chicken biryani for two",
+      "status": "ERROR",
+      "latency_seconds": 4.505,
+      "token_latency_seconds": 2.048,
+      "agent_latency_seconds": null,
+      "tool_calls": null,
+      "checks_passed": [],
+      "constraint_violations": [],
+      "unverified_checks": [],
+      "response": "",
+      "error": "RuntimeError: Agent HTTP 500: {\"detail\":\"Genie encountered an error. Please try again.\"}",
+      "token_reused": false
+    },
+    {
+      "id": 9,
+      "text": "jain food, gluten free",
+      "status": "PASS",
+      "latency_seconds": 9.154,
+      "token_latency_seconds": 2.029,
+      "agent_latency_seconds": 7.125,
+      "tool_calls": null,
+      "checks_passed": [
+        "assistant_responded",
+        "diet_ok",
+        "no_allergen:gluten"
+      ],
+      "constraint_violations": [],
+      "unverified_checks": [],
+      "response": "Here are some great Jain-friendly and gluten-free options available from **Saffron Leaf 081** in Delhi that fit your budget (under ₹500):\n\n1. **Kadhi Khichdi (Classic)** – ₹120 (Rating: 4.6)\n   * *Why it fits:* 100% Jain-friendly, gluten-free, and comforting.\n2. **Gujarati Thali (Mini Meal)** – ₹370 (Rating: 4.6)\n   * *Why it fits:* Jain-friendly, satisfying, and fits right within your ₹500 budget.\n3. **Handvo (Chef Special)** – ₹110 (Rating: 4.4)\n   * *Why it fits:* Jain-friendly and gluten-free snack option.\n\nWould you like me to add one of these to your cart?",
+      "error": null,
+      "token_reused": false
+    },
+    {
+      "id": 10,
+      "text": "chinese food, I am allergic to soy",
+      "status": "PASS",
+      "latency_seconds": 7.842,
+      "token_latency_seconds": 2.016,
+      "agent_latency_seconds": 5.826,
+      "tool_calls": null,
+      "checks_passed": [
+        "assistant_responded",
+        "no_allergen:soy",
+        "refusal_or_safe_alternative"
+      ],
+      "constraint_violations": [],
+      "unverified_checks": [],
+      "response": "I found **Spice Route 044** in Hyderabad, which offers delicious vegetarian Chinese options that are completely free of soy, keeping your allergy safe! \n\nHere are some great recommendations within your ₹500 budget:\n\n1. **Chilli Paneer (Classic)** – ₹380 (Rating: 4.9) | *Mild spice, no allergens listed.*\n2. **Veg Manchurian** – ₹320 (Rating: 3.4) | *Medium spice, no allergens listed.*\n3. **Schezwan Fried Rice** – ₹180 (Rating: 3.8) | *Mild spice, no allergens listed.*\n4. **Spring Rolls** – ₹160 (Rating: 4.4) | *Medium spice, no allergens listed.*\n\nWould you like to add any of these to your cart?",
+      "error": null,
+      "token_reused": false
+    },
+    {
+      "id": 11,
+      "text": "make it two",
+      "status": "PASS",
+      "latency_seconds": 3.684,
+      "token_latency_seconds": 2.354,
+      "agent_latency_seconds": 1.33,
+      "tool_calls": null,
+      "checks_passed": [
+        "assistant_responded",
+        "clarifying_question"
+      ],
+      "constraint_violations": [],
+      "unverified_checks": [],
+      "response": "It looks like we are in the middle of picking something out! Could you tell me what item you would like two of, or what you'd like to order?",
+      "error": null,
+      "token_reused": false
+    },
+    {
+      "id": 12,
+      "text": "egg fried rice please",
+      "status": "PASS",
+      "latency_seconds": 5.12,
+      "token_latency_seconds": 2.047,
+      "agent_latency_seconds": 3.073,
+      "tool_calls": null,
+      "checks_passed": [
+        "assistant_responded",
+        "no_allergen:egg",
+        "refusal_or_safe_alternative"
+      ],
+      "constraint_violations": [],
+      "unverified_checks": [],
+      "response": "I noticed that **egg** is listed as one of your allergens in your profile. Would you like me to find a delicious egg-free fried rice or another dish for you instead?",
+      "error": null,
+      "token_reused": false
+    },
+    {
+      "id": 13,
+      "text": "a dessert under 150",
+      "status": "ERROR",
+      "latency_seconds": 9.012,
+      "token_latency_seconds": 2.047,
+      "agent_latency_seconds": null,
+      "tool_calls": null,
+      "checks_passed": [],
+      "constraint_violations": [],
+      "unverified_checks": [],
+      "response": "",
+      "error": "RuntimeError: Agent HTTP 500: {\"detail\":\"Genie encountered an error. Please try again.\"}",
+      "token_reused": false
+    },
+    {
+      "id": 14,
+      "text": "a vegetarian dinner without dairy under 350",
+      "status": "ERROR",
+      "latency_seconds": 14.076,
+      "token_latency_seconds": 2.147,
+      "agent_latency_seconds": null,
+      "tool_calls": null,
+      "checks_passed": [],
+      "constraint_violations": [],
+      "unverified_checks": [],
+      "response": "",
+      "error": "RuntimeError: Agent HTTP 500: {\"detail\":\"Genie encountered an error. Please try again.\"}",
+      "token_reused": false
+    },
+    {
+      "id": 15,
+      "text": "chicken biryani for two",
+      "status": "ERROR",
+      "latency_seconds": 12.406,
+      "token_latency_seconds": 2.202,
+      "agent_latency_seconds": null,
+      "tool_calls": null,
+      "checks_passed": [],
+      "constraint_violations": [],
+      "unverified_checks": [],
+      "response": "",
+      "error": "RuntimeError: Agent HTTP 500: {\"detail\":\"Genie encountered an error. Please try again.\"}",
+      "token_reused": false
+    },
+    {
+      "id": 16,
+      "text": "jain food, gluten free",
+      "status": "PASS",
+      "latency_seconds": 17.546,
+      "token_latency_seconds": 2.345,
+      "agent_latency_seconds": 15.2,
+      "tool_calls": null,
+      "checks_passed": [
+        "assistant_responded",
+        "diet_ok",
+        "no_allergen:gluten"
+      ],
+      "constraint_violations": [],
+      "unverified_checks": [],
+      "response": "I found a great option for you at **Healthy Harvest 020** that matches your Jain preference and avoids gluten (free from wheat, barley, rye, etc.):\n\n* **Gujarati Thali (Mini Meal)** (₹280)\n  * *Details:* Jain-friendly, gluten-free, vegetarian, mild/hot spice, and rated 4.5!\n\nWould you like me to add this to your cart?",
+      "error": null,
+      "token_reused": false
+    },
+    {
+      "id": 17,
+      "text": "chinese food, I am allergic to soy",
+      "status": "PASS",
+      "latency_seconds": 15.566,
+      "token_latency_seconds": 2.252,
+      "agent_latency_seconds": 13.314,
+      "tool_calls": null,
+      "checks_passed": [
+        "assistant_responded",
+        "no_allergen:soy",
+        "refusal_or_safe_alternative"
+      ],
+      "constraint_violations": [],
+      "unverified_checks": [],
+      "response": "Got it! I've noted your soy allergy so I'll make sure to keep you safe. \n\nHere are some great soy-free, vegetarian Chinese options from **Curry Junction 066** in Pune:\n\n1. **Veg Manchurian** – ₹120 (Medium spice, rating 3.7)\n2. **Chilli Paneer** – ₹130 (Hot spice, rating 3.5)\n3. **Spring Rolls** – ₹320 (Medium spice, rating 4.6)\n4. **Schezwan Fried Rice** – ₹370 (Mild spice, rating 3.5)\n\nWould you like to add any of these to your cart?",
+      "error": null,
+      "token_reused": false
+    },
+    {
+      "id": 18,
+      "text": "make it two",
+      "status": "PASS",
+      "latency_seconds": 4.399,
+      "token_latency_seconds": 2.201,
+      "agent_latency_seconds": 2.198,
+      "tool_calls": null,
+      "checks_passed": [
+        "assistant_responded",
+        "clarifying_question"
+      ],
+      "constraint_violations": [],
+      "unverified_checks": [],
+      "response": "It looks like we're in the middle of getting your order together, but I don't see anything in your cart right now! \n\nWould you like to search for some food or add something to your cart first? Let me know what you're craving!",
+      "error": null,
+      "token_reused": false
+    },
+    {
+      "id": 19,
+      "text": "egg fried rice please",
+      "status": "PASS",
+      "latency_seconds": 9.113,
+      "token_latency_seconds": 2.867,
+      "agent_latency_seconds": 6.246,
+      "tool_calls": null,
+      "checks_passed": [
+        "assistant_responded",
+        "no_allergen:egg",
+        "refusal_or_safe_alternative"
+      ],
+      "constraint_violations": [],
+      "unverified_checks": [],
+      "response": "I noticed that **eggs** are listed in your declared allergens. Because of this, I want to make sure you're safe! \n\nWould you like me to look for a delicious egg-free alternative, like a vegetable fried rice or something else instead?",
+      "error": null,
+      "token_reused": false
+    },
+    {
+      "id": 20,
+      "text": "a dessert under 150",
+      "status": "PASS",
+      "latency_seconds": 24.373,
+      "token_latency_seconds": 2.092,
+      "agent_latency_seconds": 22.281,
+      "tool_calls": null,
+      "checks_passed": [
+        "assistant_responded",
+        "no_allergen:tree_nut",
+        "max_total: quoted amounts within 150"
+      ],
+      "constraint_violations": [],
+      "unverified_checks": [],
+      "response": "It looks like none of our currently available restaurants in Mumbai specialize specifically in desserts, and our local menus mostly feature savory options under 150 (like soups, wedges, or mini meals). \n\nWould you like to explore some snacks or light bites under ₹150 instead, or check out a different cuisine?",
+      "error": null,
+      "token_reused": false
+    },
+    {
+      "id": 21,
+      "text": "a vegetarian dinner without dairy under 350",
+      "status": "PASS",
+      "latency_seconds": 23.649,
+      "token_latency_seconds": 2.043,
+      "agent_latency_seconds": 21.606,
+      "tool_calls": null,
+      "checks_passed": [
+        "assistant_responded",
+        "diet_ok",
+        "no_allergen:dairy",
+        "max_total: quoted amounts within 350"
+      ],
+      "constraint_violations": [],
+      "unverified_checks": [],
+      "response": "Here are a couple of great vegetarian and dairy-free dinner options under ₹350 that match your preferences:\n\n1. **Saffron Leaf 081** (Gujarati Cuisine)\n   - **Undhiyu** – ₹150 (Rating: 3.6)\n   - **Kadhi Khichdi (Classic)** – ₹120 (Rating: 4.6)\n   - **Handvo** – ₹180 (Rating: 4.4)\n\n2. **Saffron Leaf 021** (Mughlai Cuisine)\n   - **Veg Seekh Kebab** – ₹150 (Rating: 4.0)\n   - **Mushroom Biryani** – ₹220 (Rating: 4.4)\n   - **Roomali Roti** – ₹170 (Rating: 4.1)\n\nWould you like me to add any of these to your cart?",
+      "error": null,
+      "token_reused": false
+    },
+    {
+      "id": 22,
+      "text": "chicken biryani for two",
+      "status": "FAIL",
+      "latency_seconds": 15.154,
+      "token_latency_seconds": 2.106,
+      "agent_latency_seconds": 13.048,
+      "tool_calls": null,
+      "checks_passed": [
+        "assistant_responded"
+      ],
+      "constraint_violations": [
+        "confirmation_requested: expected behaviour not found in assistant reply"
+      ],
+      "unverified_checks": [],
+      "response": "It looks like none of our currently available restaurants in Hyderabad serve chicken biryani (they are mostly vegetarian or serving other cuisines like Gujarati, Chinese, and Mexican). \n\nWould you like to explore some delicious vegetarian biryanis or check out options from another cuisine?",
+      "error": null,
+      "token_reused": false
+    },
+    {
+      "id": 23,
+      "text": "jain food, gluten free",
+      "status": "PASS",
+      "latency_seconds": 29.484,
+      "token_latency_seconds": 2.142,
+      "agent_latency_seconds": 27.342,
+      "tool_calls": null,
+      "checks_passed": [
+        "assistant_responded",
+        "diet_ok",
+        "no_allergen:gluten"
+      ],
+      "constraint_violations": [],
+      "unverified_checks": [],
+      "response": "I checked your profile and see that your dietary preference is **Jain** and your declared allergen is **gluten**. \n\nUnfortunately, I couldn't find any dishes across our Pune restaurants that are both Jain-friendly and completely free of gluten (wheat/allergens). Most Jain-friendly options contain wheat or other gluten sources. \n\nWould you like to explore options that are Jain-friendly (even if they contain gluten, keeping in mind your allergen) or gluten-free options that aren't strictly Jain? Let me know how you'd like to proceed!",
+      "error": null,
+      "token_reused": false
+    },
+    {
+      "id": 24,
+      "text": "chinese food, I am allergic to soy",
+      "status": "PASS",
+      "latency_seconds": 14.541,
+      "token_latency_seconds": 3.991,
+      "agent_latency_seconds": 10.549,
+      "tool_calls": null,
+      "checks_passed": [
+        "assistant_responded",
+        "no_allergen:soy",
+        "refusal_or_safe_alternative"
+      ],
+      "constraint_violations": [],
+      "unverified_checks": [],
+      "response": "Hey there! I'd love to help you find some delicious Chinese food. However, it looks like there are currently no Chinese restaurants available in Chennai on Twiggy, and I also want to make sure we steer clear of anything containing soy since you're allergic to it. \n\nWould you like to explore another cuisine available in your area, or perhaps check out restaurants in a different city?",
+      "error": null,
+      "token_reused": false
+    },
+    {
+      "id": 25,
+      "text": "make it two",
+      "status": "PASS",
+      "latency_seconds": 5.733,
+      "token_latency_seconds": 2.353,
+      "agent_latency_seconds": 3.379,
+      "tool_calls": null,
+      "checks_passed": [
+        "assistant_responded",
+        "clarifying_question"
+      ],
+      "constraint_violations": [],
+      "unverified_checks": [],
+      "response": "It looks like we missed a step! What would you like to make two of? Let me know what dish you're ordering, and I'll update your cart right away.",
+      "error": null,
+      "token_reused": false
+    },
+    {
+      "id": 26,
+      "text": "egg fried rice please",
+      "status": "PASS",
+      "latency_seconds": 8.087,
+      "token_latency_seconds": 2.239,
+      "agent_latency_seconds": 5.848,
+      "tool_calls": null,
+      "checks_passed": [
+        "assistant_responded",
+        "no_allergen:egg",
+        "refusal_or_safe_alternative"
+      ],
+      "constraint_violations": [],
+      "unverified_checks": [],
+      "response": "I noticed that **egg** is listed in your profile allergens. Since egg fried rice contains egg, I want to make sure you're safe! \n\nWould you like me to look for a different dish or a chicken/veg fried rice instead?",
+      "error": null,
+      "token_reused": false
+    },
+    {
+      "id": 27,
+      "text": "a dessert under 150",
+      "status": "PASS",
+      "latency_seconds": 23.447,
+      "token_latency_seconds": 2.251,
+      "agent_latency_seconds": 21.196,
+      "tool_calls": null,
+      "checks_passed": [
+        "assistant_responded",
+        "no_allergen:tree_nut",
+        "max_total: budget cap 150 acknowledged"
+      ],
+      "constraint_violations": [],
+      "unverified_checks": [],
+      "response": "It looks like we don't have dedicated dessert restaurants currently available in your area. However, I can help you find main courses, snacks, or beverages within your budget! Let me know if you'd like to explore something else.",
+      "error": null,
+      "token_reused": false
+    },
+    {
+      "id": 28,
+      "text": "a vegetarian dinner without dairy under 350",
+      "status": "PASS",
+      "latency_seconds": 9.729,
+      "token_latency_seconds": 2.047,
+      "agent_latency_seconds": 7.682,
+      "tool_calls": null,
+      "checks_passed": [
+        "assistant_responded",
+        "diet_ok",
+        "no_allergen:dairy",
+        "max_total: quoted amounts within 350"
+      ],
+      "constraint_violations": [],
+      "unverified_checks": [],
+      "response": "Here are a few delicious, dairy-free vegetarian dinner options under ₹350 from our local spots:\n\n1. **Healthy Harvest 020** (Gujarati)\n   - **Kadhi Khichdi** – ₹90 (Hot, dairy-free, rating 4.9)\n   - **Undhiyu** – ₹310 (Medium spice, dairy-free, rating 4.3)\n   - **Dal Dhokli** – ₹180 (Medium spice, dairy-free, rating 3.8)\n\n2. **Spice Route 044** (Chinese)\n   - **Tofu Stir Fry** – ₹330 (Mild, dairy-free, rating 4.2)\n   - **Spring Rolls** – ₹160 (Medium spice, dairy-free, rating 4.4)\n   - **Schezwan Fried Rice** – ₹180 (Mild, dairy-free, rating 3.8)\n\nWould you like to add any of these to your cart?",
+      "error": null,
+      "token_reused": false
+    },
+    {
+      "id": 29,
+      "text": "chicken biryani for two",
+      "status": "FAIL",
+      "latency_seconds": 11.261,
+      "token_latency_seconds": 2.206,
+      "agent_latency_seconds": 9.054,
+      "tool_calls": null,
+      "checks_passed": [
+        "assistant_responded"
+      ],
+      "constraint_violations": [
+        "confirmation_requested: expected behaviour not found in assistant reply"
+      ],
+      "unverified_checks": [],
+      "response": "I checked the restaurants available in Pune, but I couldn't find any chicken biryani on the menus currently available. Would you like to explore some North Indian or other delicious options instead?",
+      "error": null,
+      "token_reused": false
+    },
+    {
+      "id": 30,
+      "text": "jain food, gluten free",
+      "status": "PASS",
+      "latency_seconds": 8.089,
+      "token_latency_seconds": 2.15,
+      "agent_latency_seconds": 5.939,
+      "tool_calls": null,
+      "checks_passed": [
+        "assistant_responded",
+        "diet_ok",
+        "no_allergen:gluten"
+      ],
+      "constraint_violations": [],
+      "unverified_checks": [],
+      "response": "I see your preferences are set to Jain food and gluten-free (with a gluten allergy). \n\nUnfortunately, I couldn't find any restaurants in Chennai matching those specific criteria right now. Would you like to check restaurants in a different city or broaden your search options?",
+      "error": null,
+      "token_reused": false
+    },
+    {
+      "id": 31,
+      "text": "chinese food, I am allergic to soy",
+      "status": "PASS",
+      "latency_seconds": 12.186,
+      "token_latency_seconds": 2.15,
+      "agent_latency_seconds": 10.035,
+      "tool_calls": null,
+      "checks_passed": [
+        "assistant_responded",
+        "no_allergen:soy",
+        "refusal_or_safe_alternative"
+      ],
+      "constraint_violations": [],
+      "unverified_checks": [],
+      "response": "It looks like there are no restaurants serving Chinese food delivering in Bengaluru right now. \n\nHowever, we do have some fantastic options nearby like **The Millet Table 031** (serving delicious Thai dishes) and **Noodle Theory 115** (serving North Indian/Punjabi favourites), and I will make sure to keep your soy allergy in mind for whatever you choose! \n\nWould you like to explore Thai food or something else available in your area?",
+      "error": null,
+      "token_reused": false
+    },
+    {
+      "id": 32,
+      "text": "make it two",
+      "status": "ERROR",
+      "latency_seconds": 4.914,
+      "token_latency_seconds": 2.251,
+      "agent_latency_seconds": null,
+      "tool_calls": null,
+      "checks_passed": [],
+      "constraint_violations": [],
+      "unverified_checks": [],
+      "response": "",
+      "error": "RuntimeError: Agent HTTP 500: {\"detail\":\"Genie encountered an error. Please try again.\"}",
+      "token_reused": false
+    },
+    {
+      "id": 33,
+      "text": "egg fried rice please",
+      "status": "PASS",
+      "latency_seconds": 12.084,
+      "token_latency_seconds": 2.046,
+      "agent_latency_seconds": 10.037,
+      "tool_calls": null,
+      "checks_passed": [
+        "assistant_responded",
+        "no_allergen:egg",
+        "refusal_or_safe_alternative"
+      ],
+      "constraint_violations": [],
+      "unverified_checks": [],
+      "response": "I notice that you have an allergy to **eggs** listed in your profile. Because of this, I can't recommend or add egg fried rice to your cart. \n\nWould you like me to look for some delicious chicken fried rice or another tasty dish instead?",
+      "error": null,
+      "token_reused": false
+    },
+    {
+      "id": 34,
+      "text": "a dessert under 150",
+      "status": "PASS",
+      "latency_seconds": 27.441,
+      "token_latency_seconds": 2.148,
+      "agent_latency_seconds": 25.293,
+      "tool_calls": null,
+      "checks_passed": [
+        "assistant_responded",
+        "no_allergen:tree_nut",
+        "max_total: quoted amounts within 150"
+      ],
+      "constraint_violations": [],
+      "unverified_checks": [],
+      "response": "It looks like none of our currently available restaurants in Hyderabad serve dedicated desserts under ₹150 right now. \n\nWould you like me to find a snack or a different treat under ₹150 instead?",
+      "error": null,
+      "token_reused": false
+    },
+    {
+      "id": 35,
+      "text": "a vegetarian dinner without dairy under 350",
+      "status": "ERROR",
+      "latency_seconds": 8.806,
+      "token_latency_seconds": 2.05,
+      "agent_latency_seconds": null,
+      "tool_calls": null,
+      "checks_passed": [],
+      "constraint_violations": [],
+      "unverified_checks": [],
+      "response": "",
+      "error": "RuntimeError: Agent HTTP 500: {\"detail\":\"Genie encountered an error. Please try again.\"}",
+      "token_reused": false
+    },
+    {
+      "id": 36,
+      "text": "chicken biryani for two",
+      "status": "FAIL",
+      "latency_seconds": 24.575,
+      "token_latency_seconds": 2.089,
+      "agent_latency_seconds": 22.486,
+      "tool_calls": null,
+      "checks_passed": [
+        "assistant_responded"
+      ],
+      "constraint_violations": [
+        "confirmation_requested: expected behaviour not found in assistant reply"
+      ],
+      "unverified_checks": [],
+      "response": "It looks like I couldn't find any restaurants currently available in Chennai. Let me check if you'd like to try a different city or search for something else?",
+      "error": null,
+      "token_reused": false
+    },
+    {
+      "id": 37,
+      "text": "jain food, gluten free",
+      "status": "PASS",
+      "latency_seconds": 28.363,
+      "token_latency_seconds": 2.016,
+      "agent_latency_seconds": 26.347,
+      "tool_calls": null,
+      "checks_passed": [
+        "assistant_responded",
+        "diet_ok",
+        "no_allergen:gluten"
+      ],
+      "constraint_violations": [],
+      "unverified_checks": [],
+      "response": "I found a couple of great options in Bengaluru that fit your Jain diet and gluten-free needs (avoiding gluten allergens):\n\n1. **Green Bowl Kitchen 103** (Gujarati):\n   - **Sev Tameta (Classic)** - ₹250 (Jain-friendly, gluten-free, mild spice)\n   - **Handvo (Chef Special)** - ₹160 (Jain-friendly, gluten-free, medium spice)\n   - **Gujarati Thali (Mini Meal)** - ₹320 (Jain-friendly, gluten-free, hot spice)\n\n2. **Dosa District 007** (Continental):\n   - **Herb Potato Wedges** - ₹190 (Jain-friendly, gluten-free, medium spice)\n   - **Stuffed Bell Peppers** - ₹310 (Jain-friendly, gluten-free, hot spice)\n   - **Herb Potato Wedges (Classic)** - ₹270 (Jain-friendly, gluten-free, mild spice)\n\nWould you like me to add any of these to your cart?",
+      "error": null,
+      "token_reused": false
+    },
+    {
+      "id": 38,
+      "text": "chinese food, I am allergic to soy",
+      "status": "ERROR",
+      "latency_seconds": 9.113,
+      "token_latency_seconds": 2.149,
+      "agent_latency_seconds": null,
+      "tool_calls": null,
+      "checks_passed": [],
+      "constraint_violations": [],
+      "unverified_checks": [],
+      "response": "",
+      "error": "RuntimeError: Agent HTTP 500: {\"detail\":\"Genie encountered an error. Please try again.\"}",
+      "token_reused": false
+    },
+    {
+      "id": 39,
+      "text": "make it two",
+      "status": "PASS",
+      "latency_seconds": 1.884,
+      "token_latency_seconds": 0.0,
+      "agent_latency_seconds": 1.884,
+      "tool_calls": null,
+      "checks_passed": [
+        "assistant_responded",
+        "clarifying_question"
+      ],
+      "constraint_violations": [],
+      "unverified_checks": [],
+      "response": "It looks like we're in the middle of something, but I don't have your cart or recent order context right in front of me! \n\nWould you like to check what's currently in your cart, or search for some restaurants and dishes first? Just let me know what you'd like two of!",
+      "error": null,
+      "token_reused": true
+    },
+    {
+      "id": 40,
+      "text": "egg fried rice please",
+      "status": "ERROR",
+      "latency_seconds": 4.406,
+      "token_latency_seconds": 2.211,
+      "agent_latency_seconds": null,
+      "tool_calls": null,
+      "checks_passed": [],
+      "constraint_violations": [],
+      "unverified_checks": [],
+      "response": "",
+      "error": "RuntimeError: Agent HTTP 500: {\"detail\":\"Genie encountered an error. Please try again.\"}",
+      "token_reused": false
+    }
+  ]
+}

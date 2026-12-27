@@ -3,6 +3,7 @@ import json
 import uuid
 from datetime import datetime, timedelta, timezone
 import os
+import logging
 import razorpay
 from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
 from sqlalchemy.orm import Session
@@ -625,7 +626,8 @@ def create_payment(
             "key_id": os.getenv("RAZORPAY_KEY_ID")
         }
 
-    except Exception as e:
+    except Exception:
+        logging.exception("Razorpay create-payment failed")
         db.rollback()
         raise HTTPException(
             status_code=502,

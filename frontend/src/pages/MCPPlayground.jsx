@@ -130,13 +130,13 @@ export default function MCPPlayground() {
             <TextScramble text="Twiggy Genie · MCP Playground" />
           </div>
 
-          <button
+       {/*  <button
             onClick={handleLogout}
             className="inline-flex h-9 items-center gap-2 border border-purple-300/25 px-4 font-mono text-[11px] uppercase tracking-[0.12em] text-purple-100 transition-colors hover:border-pink-400 hover:text-white"
           >
             <LogOut size={13} />
             Logout
-          </button>
+          </button> */} 
         </div>
 
         {/* Monumental Hero */}
